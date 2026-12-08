@@ -146,13 +146,14 @@
 
 <section class="slide" id="debrief-4-1" data-lo="LO5" data-label="Debrief" data-minutes="2">
   <div class="kicker">Debrief of Lab 4.1</div>
-  <h2>The knee was where the theory said, and the tail found it first</h2>
+  <h2>Little's law held, the knee showed, and a shared machine moved it while you measured</h2>
   <ul class="bullets">
-    <li>Little's law held to within a few percent in every closed-loop run.</li>
-    <li>p99 rose well before p50; the simulation drew the same shape.</li>
+    <li>L = X · R came out at the number of clients in every closed-loop run.</li>
+    <li>Median p99 rose gently, then sharply near capacity; single runs had stalls that only repeats exposed.</li>
+    <li>The simulation drew the shape; the real knee came earlier when the machine got busier.</li>
     <li>The model ran for only part of each request: the rest was the HTTP work around it.</li>
   </ul>
-  <aside class="notes"><p>Ask for two safe rates from two machines and why they differ. Then: the model was busy only part of the time per request; batching is one way to make each call do more of the useful work.</p></aside>
+  <aside class="notes"><p>On the build machine (shared with other work) the median p99 went from about 29 ms at 0.3 of capacity to about 180 ms at 0.85, where the simulation predicted about 50; capacity measured at the start was not the capacity at the end. Ask for two safe rates from two machines and why they differ. Then: the model was busy only part of the time per request; batching is one way to make each call do more of the useful work.</p></aside>
 </section>
 
 <section class="slide" id="why-batch" data-lo="LO5" data-label="Why batch" data-minutes="3">
@@ -344,7 +345,7 @@ out = attention(q, K, V)           # the new query sees all</code></pre>
     <li>Power: the counter's reading with a band, or the assumption's low and high.</li>
     <li>Say which part dominates the range: that is where better data would help.</li>
   </ul>
-  <aside class="notes"><p>With an assumed power of 15 to 45 W, power is a factor of three; timing quartiles are usually much tighter. So a counter, not more timing runs, is what would narrow the range. Lab 4.3 computes both parts.</p></aside>
+  <aside class="notes"><p>A parallel example: an assumed 10 to 20 W is a factor of two; timing quartiles of 1.8 to 2.2 ms are a factor of 1.2. Ask which would narrow the range more, more timing runs or a counter. Lab 4.3 computes both parts for its own figures; the debrief comes back to it.</p></aside>
 </section>
 
 <section class="slide" id="target-energy" data-lo="LO6" data-label="Per target" data-minutes="3">

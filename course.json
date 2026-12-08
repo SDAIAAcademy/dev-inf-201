@@ -890,5 +890,169 @@
   "sessions_per_day": 4,
   "session_lab": true,
   "lab_minutes": null
- }
+ },
+ "sources": [
+  {
+   "group": "Performance models and estimates",
+   "items": [
+    {
+     "title": "Williams, Waterman and Patterson, Roofline: an insightful visual performance model for multicore architectures, Communications of the ACM 52(4), 2009",
+     "url": "https://doi.org/10.1145/1498765.1498785"
+    },
+    {
+     "title": "MLSys·im, the analytical modelling tool of the Machine Learning Systems book",
+     "url": "https://mlsysbook.ai/mlsysim/"
+    },
+    {
+     "title": "Machine Learning Systems (open book) and its TinyTorch modules (further reading; non-commercial licence, not reused here)",
+     "url": "https://mlsysbook.ai/"
+    },
+    {
+     "title": "TinyTorch, build-it-yourself framework modules",
+     "url": "https://mlsysbook.ai/tinytorch/"
+    }
+   ]
+  },
+  {
+   "group": "Frameworks, profiling and compilation",
+   "items": [
+    {
+     "title": "PyTorch 2.15 documentation: torch.profiler",
+     "url": "https://docs.pytorch.org/docs/2.15/profiler.html"
+    },
+    {
+     "title": "PyTorch 2.15 documentation: automatic mixed precision",
+     "url": "https://docs.pytorch.org/docs/2.15/amp.html"
+    },
+    {
+     "title": "PyTorch 2.15 documentation: activation checkpointing",
+     "url": "https://docs.pytorch.org/docs/2.15/checkpoint.html"
+    },
+    {
+     "title": "PyTorch 2.15 documentation: autograd mechanics and saved tensor hooks",
+     "url": "https://docs.pytorch.org/docs/2.15/notes/autograd.html"
+    },
+    {
+     "title": "PyTorch 2.15 documentation: torch.utils.data (loader workers, Windows note)",
+     "url": "https://docs.pytorch.org/docs/2.15/data.html"
+    },
+    {
+     "title": "PyTorch tutorial: introduction to torch.compile",
+     "url": "https://docs.pytorch.org/tutorials/intermediate/torch_compile_tutorial.html"
+    },
+    {
+     "title": "torchao, the framework's quantisation and sparsity library",
+     "url": "https://docs.pytorch.org/ao/stable/index.html"
+    },
+    {
+     "title": "JAX documentation",
+     "url": "https://docs.jax.dev/en/latest/"
+    },
+    {
+     "title": "Numba: a five-minute guide",
+     "url": "https://numba.readthedocs.io/en/stable/user/5minguide.html"
+    },
+    {
+     "title": "py-spy, a sampling profiler for Python",
+     "url": "https://github.com/benfred/py-spy"
+    },
+    {
+     "title": "Linux perf wiki",
+     "url": "https://perfwiki.github.io/main/"
+    }
+   ]
+  },
+  {
+   "group": "Memory, compression and acceleration",
+   "items": [
+    {
+     "title": "Micikevicius and others, Mixed Precision Training, ICLR 2018 (arXiv 1710.03740)",
+     "url": "https://arxiv.org/abs/1710.03740"
+    },
+    {
+     "title": "Chen and others, Training Deep Nets with Sublinear Memory Cost (arXiv 1604.06174)",
+     "url": "https://arxiv.org/abs/1604.06174"
+    },
+    {
+     "title": "Jacob and others, Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference (arXiv 1712.05877)",
+     "url": "https://arxiv.org/abs/1712.05877"
+    },
+    {
+     "title": "Han and others, Learning both Weights and Connections for Efficient Neural Networks (arXiv 1506.02626)",
+     "url": "https://arxiv.org/abs/1506.02626"
+    },
+    {
+     "title": "Hinton, Vinyals and Dean, Distilling the Knowledge in a Neural Network (arXiv 1503.02531)",
+     "url": "https://arxiv.org/abs/1503.02531"
+    }
+   ]
+  },
+  {
+   "group": "Benchmarks, queueing and serving",
+   "items": [
+    {
+     "title": "MLPerf Inference rules (MLCommons inference policies)",
+     "url": "https://github.com/mlcommons/inference_policies/blob/master/inference_rules.adoc"
+    },
+    {
+     "title": "Little, A Proof for the Queuing Formula: L = λW, Operations Research 9(3), 1961 (cited from its publisher's record; full text not opened)",
+     "url": "https://doi.org/10.1287/opre.9.3.383"
+    },
+    {
+     "title": "Dean and Barroso, The Tail at Scale, Communications of the ACM 56(2), 2013 (cited from its abstract page; full text not opened)",
+     "url": "https://research.google/pubs/the-tail-at-scale/"
+    },
+    {
+     "title": "Yu and others, Orca: A Distributed Serving System for Transformer-Based Generative Models, OSDI 2022",
+     "url": "https://www.usenix.org/conference/osdi22/presentation/yu"
+    },
+    {
+     "title": "Kwon and others, Efficient Memory Management for Large Language Model Serving with PagedAttention (arXiv 2309.06180)",
+     "url": "https://arxiv.org/abs/2309.06180"
+    },
+    {
+     "title": "FastAPI documentation",
+     "url": "https://fastapi.tiangolo.com/"
+    },
+    {
+     "title": "Locust, load testing in Python",
+     "url": "https://locust.io/"
+    },
+    {
+     "title": "Grafana k6 documentation",
+     "url": "https://grafana.com/docs/k6/latest/"
+    }
+   ]
+  },
+  {
+   "group": "Energy",
+   "items": [
+    {
+     "title": "Luccioni, Jernite and Strubell, Power Hungry Processing: Watts Driving the Cost of AI Deployment? (arXiv 2311.16863)",
+     "url": "https://arxiv.org/abs/2311.16863"
+    },
+    {
+     "title": "Linux kernel documentation: the power capping framework (powercap, energy_uj)",
+     "url": "https://docs.kernel.org/power/powercap/powercap.html"
+    }
+   ]
+  },
+  {
+   "group": "Data and platforms",
+   "items": [
+    {
+     "title": "Alpaydin and Kaynak, Optical Recognition of Handwritten Digits, UCI Machine Learning Repository (CC BY 4.0)",
+     "url": "https://archive.ics.uci.edu/dataset/80/optical+recognition+of+handwritten+digits"
+    },
+    {
+     "title": "scikit-learn: load_digits, the bundled copy of the UCI digits",
+     "url": "https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html"
+    },
+    {
+     "title": "Google Colab FAQ (free GPU availability and limits)",
+     "url": "https://research.google.com/colaboratory/faq.html"
+    }
+   ]
+  }
+ ]
 }

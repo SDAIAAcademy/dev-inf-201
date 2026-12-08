@@ -54,11 +54,19 @@ Solutions are in [`solutions/`](solutions/): the same notebooks with every exerc
 
 ## Things to know
 
-- **Compilation.** The default `torch.compile` backend needs a C++ compiler. A Windows laptop without build tools has none; Lab 2.1 and Lab 3.3 then use the `aot_eager` backend (graph capture without code generation) and say so in the run log.
+- **Compilation.** The default `torch.compile` backend needs a C++ compiler. A Windows laptop without build tools has none; Lab 2.1 then uses the `aot_eager` backend (graph capture without code generation) and says so in the run log. Lab 3.3 compiles its loops with Numba, which brings its own compiler.
 - **Memory limits.** There is no small device in the room, so Lab 2.3 enforces its limit with the course's memory meter (`mlsys_lab.MemoryMeter`), which counts every tensor the framework makes on the processor. It is a faithful stand-in for a device that runs out of memory, not a device.
-- **Serving.** Day 4 starts a small FastAPI server on `127.0.0.1` with a free port, in a separate process, and stops it at the end of the cell (`serving.Server` is a context manager). Nothing listens on another address.
+- **Serving.** Day 4 starts a small FastAPI server on `127.0.0.1` with a free port, in a separate process, and stops it at the end of the cell (`serving.Server` is a context manager). Nothing listens on another address. The load generator (`serving.load`) is the course's own: client threads on keep-alive connections, closed loop (a fixed number of clients) or open loop (random arrivals at a set rate, each latency counted from the moment the request was due).
 - **Power.** Lab 4.3 reads a power counter where the operating system offers one and otherwise works from a stated power figure with a range; the run log says which.
 - **Worker processes.** On Windows and macOS a data loader worker starts a fresh Python. The helper `mlsys_lab.worker_safe()` lets a lab run as a script as well as a notebook.
+
+## Self-study modules
+
+[`selfstudy/`](selfstudy/) holds the three auto-graded modules of the guided self-study: **M1** a tensor with gradients (pre-work), **M2** memory and roofline calculators (after Day 2) and **M3** integer arithmetic and percentiles (after Day 3). The last cell of each runs `grade.py`, which draws fresh random inputs and prints pass or FAIL per check, never an expected value. Their solutions are not in this repository.
+
+## Capstone
+
+[`capstone/`](capstone/BRIEF.md) holds the capstone brief, the requirement sheet and the templates for the benchmark report and the decision memo. There is no capstone solution here.
 
 ## Data
 

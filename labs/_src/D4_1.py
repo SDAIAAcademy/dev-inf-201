@@ -52,8 +52,8 @@ N = U.pick(600, 150)  # requests per measurement
 # %% [markdown]
 # ## 1 · Service time
 #
-# With one client and nothing else in the queue, a request's latency is its service time: the
-# work of the server plus the round trip on this machine. ✏️ **Exercise** · Send 30 warm-up
+# With one client and nothing else in the queue, a request waits for nothing: its latency is the
+# server's work plus the round trip on this machine. ✏️ **Exercise** · Send 30 warm-up
 # requests, then `n` measured ones, closed loop with one client, and return the latencies in
 # seconds as a NumPy array.
 
@@ -66,8 +66,11 @@ def service_times(url, payloads, n):
     # END SOLUTION
 
 # %% [markdown]
-# Capacity is the most this server can complete per second: one over the mean service time,
-# since it serves one request at a time.
+# Capacity is the most this server can complete per second. One over the one-client latency is
+# a guess at it, but under load each request costs the server more than alone (its HTTP work and
+# its model compete for the same interpreter), so measure capacity directly: keep the server's
+# queue full with eight closed-loop clients and read the throughput. The server's effective
+# service time is one over that capacity.
 
 # %%
 srv = S.Server(model="reader", max_batch=1, threads=1).__enter__()  # stopped at the end of the lab
@@ -77,10 +80,11 @@ except NotImplementedError:
     U.used_fallback("service_times")
     S.load(srv.url + "/read", PAYLOADS, n=30)
     SERVICE = np.asarray(S.load(srv.url + "/read", PAYLOADS, n=N)["latencies"])
-s_mean = float(SERVICE.mean())
-CAPACITY = 1 / s_mean
-print(U.stats(SERVICE))
-print(f"mean service time {U.r(1e3 * s_mean, 3)} ms; capacity about {U.r(CAPACITY, 3)} requests per second")
+print("one client:", U.stats(SERVICE))
+CAPACITY = S.load(srv.url + "/read", PAYLOADS, mode="closed", concurrency=8, n=2 * N)["throughput_rps"]
+s_eff = 1 / CAPACITY  # the server's effective service time under load
+print(f"one over the one-client mean: {U.r(1 / SERVICE.mean(), 3)} per second; "
+      f"measured capacity: {U.r(CAPACITY, 3)} per second (effective service time {U.r(1e3 * s_eff, 3)} ms)")
 
 # %% [markdown]
 # ## 2 · Little's law
@@ -88,14 +92,14 @@ print(f"mean service time {U.r(1e3 * s_mean, 3)} ms; capacity about {U.r(CAPACIT
 # In any stable system, the average number of requests inside it equals the rate they complete
 # times the average time each spends inside: L = X · R. ✏️ **Exercise** · From the result of a
 # closed-loop run with `c` clients, return X (throughput, per second), R (mean latency, seconds),
-# L = X · R, and the utilisation X · `s_mean` (the share of time the server is busy).
+# L = X · R, and the utilisation X / `capacity` (the share of its capacity in use).
 
 # %%
-def littles_law(res, s_mean):
+def littles_law(res, capacity):
     # BEGIN SOLUTION
     X = res["throughput_rps"]
     R = float(np.mean(res["latencies"]))
-    return {"clients": res["concurrency"], "X_rps": X, "R_ms": 1e3 * R, "L": X * R, "utilisation": X * s_mean}
+    return {"clients": res["concurrency"], "X_rps": X, "R_ms": 1e3 * R, "L": X * R, "utilisation": X / capacity}
     # END SOLUTION
 
 # %%
@@ -105,13 +109,13 @@ for c in (1, 4):
     res = S.load(srv.url + "/read", PAYLOADS, mode="closed", concurrency=c, n=N)
     model_busy = (srv.info()["busy_s"] - before["busy_s"]) / res["wall_s"]  # share of the time the model itself ran
     try:
-        little.append(littles_law(res, s_mean))
+        little.append(littles_law(res, CAPACITY))
     except NotImplementedError:
         if "littles_law" not in U.FALLBACKS:
             U.used_fallback("littles_law")
         R = float(np.mean(res["latencies"]))
         little.append({"clients": c, "X_rps": res["throughput_rps"], "R_ms": 1e3 * R,
-                       "L": res["throughput_rps"] * R, "utilisation": res["throughput_rps"] * s_mean})
+                       "L": res["throughput_rps"] * R, "utilisation": res["throughput_rps"] / CAPACITY})
     little[-1]["model_busy"] = model_busy
 U.table(little)
 
@@ -123,43 +127,52 @@ U.table(little)
 #
 # ## 3 · Open loop at four rates
 #
-# Scanners do not wait for the previous answer: requests arrive on their own clock. ✏️
-# **Exercise** · For each arrival rate, send `n` requests in an open loop (`mode="open"`,
-# `rate=...`; arrivals are random, Poisson) and return one row per rate with the rate, the
-# utilisation rate · `s_mean`, p50 and p99 in milliseconds, the achieved throughput and the errors.
+# Scanners do not wait for the previous answer: requests arrive on their own clock. On a shared
+# machine one run's p99 can be set by a single stall, so each rate gets three runs. ✏️
+# **Exercise** · For each arrival rate, make `runs` runs of `n` requests in an open loop
+# (`mode="open"`, `rate=...`, a different `seed` each run; arrivals are random, Poisson) and
+# return one row per rate with the rate, the utilisation rate / `capacity`, the median over the
+# runs of p50 and of p99 in milliseconds, the largest p99, the achieved throughput (median) and
+# the errors (all runs).
 
 # %%
 RATES = [U.r(f * CAPACITY, 3) for f in (0.3, 0.6, 0.85, 1.0)]
 
-def sweep(url, payloads, rates, n, s_mean):
+def sweep(url, payloads, rates, n, capacity, runs=3):
     # BEGIN SOLUTION
     rows = []
     for lam in rates:
-        res = S.load(url + "/read", payloads, mode="open", rate=lam, n=n)
-        a = 1e3 * np.asarray(res["latencies"])
-        rows.append({"rate_rps": lam, "utilisation": lam * s_mean, "p50_ms": float(np.percentile(a, 50)),
-                     "p99_ms": float(np.percentile(a, 99)), "achieved_rps": res["throughput_rps"],
-                     "errors": res["errors"]})
+        p50, p99, thr, err = [], [], [], 0
+        for k in range(runs):
+            res = S.load(url + "/read", payloads, mode="open", rate=lam, n=n, seed=U.SEED + k)
+            a = 1e3 * np.asarray(res["latencies"])
+            p50.append(np.percentile(a, 50)); p99.append(np.percentile(a, 99))
+            thr.append(res["throughput_rps"]); err += res["errors"]
+        rows.append({"rate_rps": lam, "utilisation": lam / capacity, "p50_ms": float(np.median(p50)),
+                     "p99_ms": float(np.median(p99)), "p99_max_ms": float(np.max(p99)),
+                     "achieved_rps": float(np.median(thr)), "errors": err})
     return rows
     # END SOLUTION
 
 # %%
 try:
-    measured = sweep(srv.url, PAYLOADS, RATES, N, s_mean)
+    measured = sweep(srv.url, PAYLOADS, RATES, N, CAPACITY)
 except NotImplementedError:
     U.used_fallback("sweep")
     measured = []
     for lam in RATES:
-        res = S.load(srv.url + "/read", PAYLOADS, mode="open", rate=lam, n=N)
-        st = U.stats(res["latencies"])
-        measured.append({"rate_rps": lam, "utilisation": lam * s_mean, "p50_ms": st["median_ms"], "p99_ms": st["p99_ms"],
-                         "achieved_rps": res["throughput_rps"], "errors": res["errors"]})
+        runs = [S.load(srv.url + "/read", PAYLOADS, mode="open", rate=lam, n=N, seed=U.SEED + k) for k in range(3)]
+        st = [U.stats(x["latencies"]) for x in runs]
+        measured.append({"rate_rps": lam, "utilisation": lam / CAPACITY, "p50_ms": float(np.median([x["median_ms"] for x in st])),
+                         "p99_ms": float(np.median([x["p99_ms"] for x in st])), "p99_max_ms": max(x["p99_ms"] for x in st),
+                         "achieved_rps": float(np.median([x["throughput_rps"] for x in runs])), "errors": sum(x["errors"] for x in runs)})
 U.table(measured)
 
 # %% [markdown]
 # ## 4 · A queue simulation
 #
-# One server, random arrivals, service times drawn from the ones you measured: the response time
+# One server, random arrivals, service times drawn from your one-client latencies rescaled to the
+# effective service time (their spread, the server's mean under load): the response time
 # of request i is its wait plus its service, and the wait follows one line (Lindley's recursion):
 # wait[i] = max(0, wait[i-1] + service[i-1] - gap[i]). ✏️ **Exercise** · Simulate `n` requests at
 # `rate` per second and return p50 and p99 of the response time in milliseconds. Use many requests
@@ -181,21 +194,22 @@ def simulate(service_s, rate, n=20000, seed=U.SEED):
     # END SOLUTION
 
 # %%
+SIM_SERVICE = SERVICE * (s_eff / SERVICE.mean())  # the measured spread, at the mean the server has under load
 predicted = []
 for lam in RATES:
     try:
-        p = simulate(SERVICE, lam)
+        p = simulate(SIM_SERVICE, lam)
     except NotImplementedError:
         if "simulate" not in U.FALLBACKS:
             U.used_fallback("simulate")
         g = np.random.default_rng(U.SEED); n = 20000
-        gaps, serv = g.exponential(1 / lam, n), g.choice(SERVICE, n)
+        gaps, serv = g.exponential(1 / lam, n), g.choice(SIM_SERVICE, n)
         resp, wait = np.empty(n), 0.0
         for i in range(n):
             wait = max(0.0, wait + serv[i - 1] - gaps[i]) if i else 0.0
             resp[i] = wait + serv[i]
         p = {"p50_ms": 1e3 * float(np.percentile(resp, 50)), "p99_ms": 1e3 * float(np.percentile(resp, 99))}
-    predicted.append({"rate_rps": lam, "utilisation": lam * s_mean, "sim_p50_ms": p["p50_ms"], "sim_p99_ms": p["p99_ms"]})
+    predicted.append({"rate_rps": lam, "utilisation": lam / CAPACITY, "sim_p50_ms": p["p50_ms"], "sim_p99_ms": p["p99_ms"]})
 U.table([{**m, **{k: v for k, v in p.items() if k.startswith("sim")}} for m, p in zip(measured, predicted)],
         ["rate_rps", "utilisation", "p50_ms", "sim_p50_ms", "p99_ms", "sim_p99_ms"])
 
@@ -215,7 +229,7 @@ ax.legend(); fig.tight_layout(); fig.savefig(U.WORK / "lab4_1_knee.png", dpi=120
 # The operations dashboard needs a box read within 100 ms end to end, at the 99th percentile. The
 # scanner hand-off and the network take up to 40 ms of that (stated by the scanning-station
 # technician), so the server's share is what is left. ✏️ **Exercise** · Return the server's
-# budget and the highest measured rate whose p99 fits inside it with no errors, counting up from
+# budget and the highest measured rate whose median p99 fits inside it with no errors, counting up from
 # the lowest rate and stopping at the first that fails (None if the lowest fails): a rate above a
 # failure is not safe, even if one run happened to pass there.
 
@@ -249,7 +263,7 @@ srv.__exit__(None, None, None)  # stop the server
 U.save_log("lab4_1_knee", {"service": U.stats(SERVICE), "capacity_rps": CAPACITY, "little": little,
                            "measured": measured, "simulated": predicted, "choice": choice,
                            "server": {"model": "reader", "max_batch": 1, "threads": 1},
-                           "load": f"open loop, Poisson arrivals, {N} requests per rate, one box per request"})
+                           "load": f"open loop, Poisson arrivals, three runs of {N} requests per rate, one box per request"})
 
 # %% [markdown]
 # Machine-dependent: your service time, capacity and knee depend on this machine and on what else
@@ -267,7 +281,7 @@ U.save_log("lab4_1_knee", {"service": U.stats(SERVICE), "capacity_rps": CAPACITY
 # 2. Why does p99 rise long before p50 as the rate grows?
 #    <details><summary>Answer</summary>Arrivals are random: bursts come even at moderate load, and the requests behind a burst wait. The tail feels the bursts first; the median only moves when waiting becomes common.</details>
 # 3. Your simulation and your measurement disagree at some rates. Name two reasons.
-#    <details><summary>Answer</summary>The measured service time includes the client's side of the round trip, which overlaps with the server's work on another request, so the simulation's server looks busier than the real one; and the measurement shares the machine with everything else running, which the simulation does not model. A p99 from a few hundred requests also moves from run to run.</details>
+#    <details><summary>Answer</summary>The simulation assumes the capacity you measured once, while a shared machine's capacity moves as other work starts and stops; and the spread of service times came from one-client latencies, which include the client's side of the round trip. A p99 from a few hundred requests also moves from run to run, which is why each rate had three runs.</details>
 # 4. In one run, p99 at a middle rate came out higher than at a faster rate. What do you do?
 #    <details><summary>Answer</summary>Treat it as noise until shown otherwise: repeat the sweep (Lab 3.4's five runs) and do not call the faster rate safe because one run passed there. The safe rate stops at the first rate that fails.</details>
 #

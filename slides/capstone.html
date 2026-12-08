@@ -1,94 +1,135 @@
 <section class="slide title" id="title" data-auto="title">
-  <aside class="notes">Today is theirs: keep your own talking to the opening and the closing. Confirm the running order and the demo setup (screen sharing, accounts, a recorded backup) first.</aside>
+  <aside class="notes">Today is theirs: keep your own talking to the opening and the closing. Confirm the running order, the screen sharing and that every participant can run one benchmark of their repository on the machine they will present from.</aside>
 </section>
 
 <section class="slide" id="agenda" data-label="Agenda">
-  <div class="kicker">Capstone</div>
-  <h2>How the presentations run</h2>
+  <div class="kicker">Capstone day</div>
+  <h2>How the defences run</h2>
   <div class="agenda">
-    <div class="item now"><div><b>Expectations and final prep</b><small>the rubric, a last rehearsal, then the first presentations</small></div></div>
-    <div class="item"><div><b>Presentations</b><small>each one timed, with questions after it</small></div></div>
-    <div class="item"><div><b>Review and closing</b><small>peer feedback, the trainer's review, what next</small></div></div>
+    <div class="item now"><div><b>Opening and final preparation</b><small>the rules, then a rehearsal of the talk and the live re-run</small></div></div>
+    <div class="item"><div><b>Twelve defences</b><small>each one timed: a talk, then a live re-run and questions</small></div></div>
+    <div class="item"><div><b>Review and the follow-up task</b><small>what the defences showed, then the task tracked after the course</small></div></div>
   </div>
+  <aside class="notes">Durations from the plan: opening 10, preparation 40, twelve defences of 10 with 2-minute changeovers (144), review 26, follow-up brief 20. With fewer participants, give the time to the review.</aside>
 </section>
 
-<section class="slide" id="rubric" data-label="The rubric">
-  <div class="kicker">How presentations are scored</div>
-  <h2>The rubric</h2>
+<section class="slide" id="the-task" data-lo="LO6" data-label="The task">
+  <div class="kicker">The task, again</div>
+  <h2>One model on two targets, measured against the sheet, and a decision per target that you defend</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-teal"><h4>The evidence</h4><p class="small mb0">Estimates committed first, profiler summaries, run logs, five-run benchmarks.</p></div>
+    <div class="card c-cyan"><h4>The report</h4><p class="small mb0">p50, p99, throughput and spread at the required rate, with the conditions.</p></div>
+    <div class="card c-coral"><h4>The memo</h4><p class="small mb0">Ship, restrict or hold per target, energy as a range, limits, who decides.</p></div>
+  </div>
+  <aside class="notes">The brief and the requirement sheet are in labs/capstone/. AI-full: participants may have built with an assistant; the defence checks that they can explain and re-run what they submitted.</aside>
+</section>
+
+<section class="slide" id="rubric" data-lo="LO6" data-label="The rubric">
+  <div class="kicker">How the capstone is marked</div>
+  <h2>Five criteria, 100 points; the oral defence is marked on its own</h2>
   <div class="bars">
-    <div class="row"><span>REPLACE: rubric criterion 1 and its weight (the weights add up to 100)</span><div class="bar c-teal" style="--w:100%"></div><span class="val">25%</span></div>
-    <div class="row"><span>REPLACE: rubric criterion 2 and its weight (the weights add up to 100)</span><div class="bar c-cyan" style="--w:100%"></div><span class="val">25%</span></div>
-    <div class="row"><span>REPLACE: rubric criterion 3 and its weight (the weights add up to 100)</span><div class="bar c-coral" style="--w:80%"></div><span class="val">20%</span></div>
-    <div class="row"><span>REPLACE: rubric criterion 4 and its weight (the weights add up to 100)</span><div class="bar c-purple" style="--w:80%"></div><span class="val">20%</span></div>
-    <div class="row"><span>REPLACE: rubric criterion 5 and its weight (the weights add up to 100)</span><div class="bar c-amber" style="--w:40%"></div><span class="val">10%</span></div>
+    <div class="row"><span>Requirement sheet on both targets</span><div class="bar c-teal" style="--w:100%"></div><span class="val">25</span></div>
+    <div class="row"><span>Benchmark method</span><div class="bar c-cyan" style="--w:80%"></div><span class="val">20</span></div>
+    <div class="row"><span>Compression or acceleration, measured</span><div class="bar c-coral" style="--w:80%"></div><span class="val">20</span></div>
+    <div class="row"><span>Estimate before measurement</span><div class="bar c-purple" style="--w:60%"></div><span class="val">15</span></div>
+    <div class="row"><span>Decision memo</span><div class="bar c-amber" style="--w:80%"></div><span class="val">20</span></div>
   </div>
-  <div class="callout tip mt"><b>Show results from at least two measured runs.</b> A claim without a number is a plan, not a result.</div>
-  <aside class="notes">Walk through each criterion with one example of what full marks look like.</aside>
+  <div class="callout tip mt"><b>The pass rule.</b> At least 60% on the capstone, and 70% over the whole course.</div>
+  <aside class="notes">The capstone is 40% of the course mark and the oral defence 10%. The rubric criteria and weights are in the README and in labs/capstone/BRIEF.md. A requirement that is not met but measured honestly, with the gap explained, can still earn most of the first criterion: the criterion reads "met, or the gap is measured".</aside>
 </section>
 
-<section class="slide" id="format" data-label="Format">
+<section class="slide" id="format" data-lo="LO6" data-label="Format">
   <div class="kicker">Format</div>
-  <h2>10 minutes for each presentation</h2>
-  <div class="cols cols-3">
-    <div class="card c-teal"><h4>1 · The problem</h4><p class="small mb0">Who, what, why now. One slide.</p></div>
-    <div class="card c-cyan"><h4>2 · What you built</h4><p class="small mb0">Design, decisions, trade-offs. Then the live demo.</p></div>
-    <div class="card c-coral"><h4>3 · What you measured</h4><p class="small mb0">Baseline, improvement, failures found, what comes next.</p></div>
+  <h2>Ten minutes: five of talk, then five in which the assessor names a benchmark to re-run live</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Five minutes of talk</h4><p class="small mb0">The decision per target first, then the evidence that carries it, then the limits.</p></div>
+    <div class="card c-coral"><h4>Five minutes with the assessor</h4><p class="small mb0">One benchmark from the repository, chosen by the assessor, re-run now; questions on its result and on the memo.</p></div>
   </div>
-  <div class="callout note mt"><b>Peer feedback.</b> After each talk, everyone writes one strength, one question and one suggestion.</div>
+  <div class="callout note mt"><b>Peer notes.</b> After each defence, everyone writes one strength and one question.</div>
+  <aside class="notes">Choose the benchmark to re-run from the repository's README; prefer the one that carries the memo's decision. A re-run that differs from the report is not a failure in itself: ask whether the difference is inside the reported spread.</aside>
+</section>
+
+<section class="slide" id="rerun-rules" data-lo="LO5" data-label="The re-run">
+  <div class="kicker">The live re-run</div>
+  <h2>The re-run is the authenticity check: the same command, the same method, a result inside the reported spread</h2>
+  <ul class="bullets">
+    <li>One command from the repository's README, about two minutes.</li>
+    <li>Read the result aloud against the report: inside the range or not, and why.</li>
+    <li>A shorter run of the same method is fine if the README says how it differs.</li>
+  </ul>
+  <aside class="notes">The entry's authenticity rule: committed profiler traces and run logs, and a live defence in which the participant re-runs a benchmark the assessor selects. If the machine is busier than when the report was made, a slower result is expected; the participant should say so.</aside>
 </section>
 
 <section class="slide order" id="running-order" data-label="Running order">
   <div class="kicker">Running order</div>
-  <h2>Who presents when</h2>
+  <h2>Who defends when</h2>
   <table class="t small">
-    <tr><th>#</th><th>Presenter</th><th>Project</th></tr>
-    <tr><td>1</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>2</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>3</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>4</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>5</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>6</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>7</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
-    <tr><td>8</td><td><input placeholder="name"></td><td><input placeholder="Project"></td></tr>
+    <tr><th>#</th><th>Participant</th><th>Second target</th></tr>
+    <tr><td>1</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+    <tr><td>2</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+    <tr><td>3</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+    <tr><td>4</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+    <tr><td>5</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+    <tr><td>6</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+    <tr><td>7</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+    <tr><td>8</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+    <tr><td>9</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+    <tr><td>10</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+    <tr><td>11</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+    <tr><td>12</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
   </table>
-  <aside class="notes">Type the names in at the start; the fields can be edited live and are not saved, so keep the list in your notes too.</aside>
+  <aside class="notes">Type the order in at the start; the fields can be edited live and are not saved, so keep the list in your notes too.</aside>
 </section>
 
-<section class="slide dark" id="final-prep" data-label="Before the first presentation">
-  <div class="kicker">Before the first presentation</div>
-  <h1>Final prep · 20 minutes</h1>
-  <div class="timer" data-minutes="20"></div>
-  <p class="lead">Rehearse once, record a backup, try the demo on this screen.</p>
-  <aside class="notes">Press T to start the timer. Breaks are not slides: press B when the room needs one.</aside>
+<section class="slide dark" id="final-prep" data-label="Final preparation">
+  <div class="kicker">Before the first defence</div>
+  <h1>Final preparation · 40 minutes</h1>
+  <div class="timer" data-minutes="40"></div>
+  <p class="lead">Rehearse the talk once, run every benchmark in your README once on this machine.</p>
+  <aside class="notes">Press T to start the timer. Walk round and ask each participant which benchmark they least want re-run, then make sure that one works. Breaks are not slides: press B when the room needs one.</aside>
 </section>
 
-<section class="slide dark presenting" id="now-presenting" data-label="Now presenting">
-  <div class="kicker center">Now presenting</div>
-  <div class="center"><input placeholder="Presenter · project"></div>
+<section class="slide dark presenting" id="now-presenting" data-label="Now defending">
+  <div class="kicker center">Now defending</div>
+  <div class="center"><input placeholder="Participant · second target"></div>
   <div class="timers mt">
-    <div><h3>Talk and demo</h3><div class="timer" data-minutes="10"></div></div>
+    <div><h3>Talk</h3><div class="timer" data-minutes="5"></div></div>
+    <div><h3>Re-run and questions</h3><div class="timer" data-minutes="5"></div></div>
   </div>
-  <aside class="notes">Type the presenter's name and press T to start the timer. Reuse this slide for every presenter.</aside>
+  <aside class="notes">Type the participant and press T to start the talk timer; start the second when the talk ends. Questions that work: which requirement decided the answer on the constrained target; what the estimate predicted and why the measurement differed; what the energy range rests on; who signs the decision. Reuse this slide for every participant.</aside>
 </section>
 
 <section class="slide" id="review" data-label="Trainer review">
   <div class="kicker">Trainer review</div>
-  <h2>What the presentations showed</h2>
+  <h2>What the defences showed</h2>
   <div class="cols cols-3">
-    <div class="card c-teal"><h4>Strongest patterns</h4><p class="small mb0">What several projects got right.</p></div>
-    <div class="card c-coral"><h4>Common gaps</h4><p class="small mb0">What most projects would fix next.</p></div>
-    <div class="card c-purple"><h4>One surprise</h4><p class="small mb0">Something nobody expected.</p></div>
+    <div class="card c-teal"><h4>Strongest patterns</h4><p class="small mb0">What several repositories got right.</p></div>
+    <div class="card c-coral"><h4>Common gaps</h4><p class="small mb0">What most would fix next.</p></div>
+    <div class="card c-purple"><h4>One surprise</h4><p class="small mb0">A result nobody predicted.</p></div>
   </div>
-  <aside class="notes">Fill these in from your scoring notes during the last break. Name projects for strengths; keep gaps anonymous.</aside>
+  <aside class="notes">Fill these in from your marking notes during the last break. Name repositories for strengths; keep gaps anonymous. Typical gaps: an estimate written after the measurement, one run reported as a result, per-class accuracy missing after compression, a memo signed by the person who measured.</aside>
+</section>
+
+<section class="slide" id="follow-up" data-lo="LO6" data-label="Follow-up task">
+  <div class="kicker">The tracked follow-up task</div>
+  <h2>Within a month: apply the method once to a model you work with, and send the memo</h2>
+  <ul class="bullets">
+    <li>Estimate first, then profile and benchmark it on the machine it runs on.</li>
+    <li>Change one thing, measure again, with per-class or per-group results.</li>
+    <li>A one-page memo: ship, restrict or hold, with the energy range and the limits.</li>
+  </ul>
+  <aside class="notes">About 150 minutes of the course's guided self-study hours. Public data or a public model is fine when work data cannot leave the organisation; never send restricted data to the trainer. Tracked for completion, not marked.</aside>
 </section>
 
 <section class="slide" id="what-next" data-label="After the course">
   <div class="kicker">After the course</div>
-  <h2>Keep going</h2>
+  <h2>Where to go next</h2>
   <ul class="bullets">
-    <li><b>Your project stays yours:</b> keep it reproducible and add the next improvement you named today</li>
-    <li><b>Next Academy course:</b> REPLACE: the course that follows this one</li>
+    <li><b>DEV-OPS-201:</b> run the service: containers, health checks, monitoring, rollout. Bring your hand-off sheet.</li>
+    <li><b>DEV-INF-302 to DEV-INF-304:</b> accelerators, device runtimes, energy on devices.</li>
+    <li><b>DEV-INF-401 and DEV-INF-402:</b> large-model serving and distributed training.</li>
   </ul>
+  <aside class="notes">The Machine Learning Systems book (Harvard) and its TinyTorch modules are good further reading; link to them, their material is under a non-commercial licence.</aside>
 </section>
 
 <section class="slide dark" id="thanks" data-label="Thank you">
