@@ -86,6 +86,38 @@ def machine() -> dict:
     return info
 
 
+def pyplot():
+    """matplotlib.pyplot, drawing inline in a notebook and to files only when run as a script."""
+    import matplotlib
+
+    if "ipykernel" not in sys.modules:
+        matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    return plt
+
+
+TARGETS = {
+    # Round, illustrative figures for five classes of target; not the figures of any product.
+    # peak: float32 GFLOP/s; bw: GB/s; mem: MiB free for the model; watts: typical draw under load
+    "DC-1": {"kind": "data-centre accelerator", "peak": 60000, "bw": 2000, "mem": 40000, "watts": 400},
+    "NB-1": {"kind": "free notebook GPU", "peak": 8000, "bw": 300, "mem": 15000, "watts": 70},
+    "LP-1": {"kind": "laptop CPU", "peak": 400, "bw": 50, "mem": 4000, "watts": 30},
+    "SB-1": {"kind": "single-board computer", "peak": 30, "bw": 4, "mem": 1000, "watts": 6},
+    "MC-1": {"kind": "microcontroller", "peak": 0.2, "bw": 0.2, "mem": 0.25, "watts": 0.1},
+}
+
+
+def table(rows, cols=None):
+    """Print a list of dicts as an aligned text table (numbers rounded)."""
+    rows = [r(dict(x)) for x in rows]
+    cols = cols or list(rows[0])
+    w = {c: max(len(str(c)), *(len(str(x.get(c, ""))) for x in rows)) for c in cols}
+    print("  ".join(str(c).ljust(w[c]) for c in cols))
+    for x in rows:
+        print("  ".join(str(x.get(c, "")).ljust(w[c]) for c in cols))
+
+
 def save_log(name: str, record: dict) -> Path:
     """Write a run log (JSON, numbers rounded) to the work folder and return its path."""
     rec = {"machine": machine(), "fallbacks_used": sorted(set(FALLBACKS)), **record}
@@ -536,6 +568,101 @@ def row_accuracy(model, n=256, seed=SEED + 99, gen=None) -> dict:
 class fallback:
     """The course's versions of a few exercises, used only when a participant's cell raises
     NotImplementedError, so the later cells still run. Each use is recorded in the run log."""
+
+    @staticmethod
+    def intensity_sheet(n_vec, m_mv, m_mm):
+        return {"vector add": (n_vec, 12 * n_vec), "matrix-vector": (2 * m_mv**2, 4 * (m_mv**2 + 2 * m_mv)),
+                "matrix-matrix": (2 * m_mm**3, 12 * m_mm**2)}
+
+    @staticmethod
+    def estimate_sheet(workloads):
+        """Time per resource and the binding one, for the described workloads of Lab 1.3."""
+        out = {}
+        for k, w in workloads.items():
+            t = {"data": w["items"] * w["bytes_in"] / w["io_Bps"],
+                 "compute": w["items"] * w["flops"] / w["peak_flops"],
+                 "memory": w["items"] * w["bytes_moved"] / w["bw_Bps"],
+                 "per-call cost": w["calls"] * w["call_s"]}
+            name = max(t, key=t.get)
+            out[k] = {"estimate_s": t[name], "binds": {"data": "data", "per-call cost": "algorithm"}.get(name, "machine (" + name + ")")}
+        return out
+
+    @staticmethod
+    def profile_steps(model, opt, loader, n):
+        from torch.profiler import ProfilerActivity, profile, record_function
+
+        def steps(k):
+            it = iter(loader)
+            for _ in range(k):
+                with record_function("data"):
+                    x, y = next(it)
+                with record_function("forward"):
+                    loss = F.cross_entropy(model(x), y)
+                with record_function("backward"):
+                    opt.zero_grad(set_to_none=True)
+                    loss.backward()
+                with record_function("optimizer"):
+                    opt.step()
+
+        steps(2)
+        t0 = time.perf_counter()
+        with profile(activities=[ProfilerActivity.CPU]) as prof:
+            steps(n)
+        return prof, 1e3 * (time.perf_counter() - t0) / n
+
+    @staticmethod
+    def graph_nodes(fn):
+        seen, stack, names = set(), [fn], []
+        while stack:
+            f = stack.pop()
+            if f is None or f in seen:
+                continue
+            seen.add(f)
+            names.append(type(f).__name__)
+            stack.extend(nf for nf, _ in f.next_functions)
+        return names
+
+    @staticmethod
+    def per_layer_flops(model, xb, yb, layers):
+        from torch.utils.flop_counter import FlopCounterMode
+
+        model.zero_grad(set_to_none=True)
+        with FlopCounterMode(display=False) as fwd:  # forward only
+            F.cross_entropy(model(xb), yb)
+        with FlopCounterMode(display=False) as both:  # forward, then backward
+            F.cross_entropy(model(xb), yb).backward()
+        f, fb = fwd.get_flop_counts(), both.get_flop_counts()
+        tot = lambda d, k: sum(d.get(f"{type(model).__name__}.{k}", {}).values())
+        return {k: (tot(f, k), tot(fb, k) - tot(f, k)) for k in layers}
+
+    @staticmethod
+    def saved_bytes(model, xb, yb):
+        seen = {}
+
+        def pack(t):
+            st = t.untyped_storage()
+            seen[st.data_ptr()] = st.nbytes()
+            return t
+
+        with torch.autograd.graph.saved_tensors_hooks(pack, lambda t: t):
+            F.cross_entropy(model(xb), yb)
+        params = {p.untyped_storage().data_ptr() for p in model.parameters()}
+        return sum(n for k, n in seen.items() if k not in params)
+
+    @staticmethod
+    def classify(op):
+        return "compute" if any(s in op for s in ("conv", "mm", "matmul", "linear", "mkldnn")) else "memory"
+
+    @staticmethod
+    def budget(model, batch, opt_slots=2, bytes_per=4, size=None):
+        """Weights, gradients, optimiser state and saved activations of BoxNet, in bytes."""
+        size = size or SIZE
+        P = n_params(model)
+        c1, c2, c3 = model.conv1.out_channels, model.conv2.out_channels, model.conv3.out_channels
+        s, h = size, size // 2
+        acts = batch * (1 * s * s + c1 * s * s * 2 + c2 * s * s * 2 + c2 * h * h + c3 * h * h * 2
+                        + c3 * (h // 2) ** 2 + 64 * 2) * bytes_per
+        return {"weights": P * 4, "gradients": P * 4, "optimiser": opt_slots * P * 4, "activations": acts}
 
     @staticmethod
     def kv_generate(model, prompt, n_new):

@@ -5,7 +5,7 @@
 
 AI Engineering Track · SDAIA Academy · DEV-INF-201 · Level 200
 
-REPLACE: one line under the title: what participants can do after the course
+Estimate, then measure, then optimise one model's time and memory on a single machine, and serve it to a stated requirement
 
 Participants follow one small model from data to a served endpoint on a single machine and account for its time and memory. They estimate a workload with simple performance models, profile training and inference, fit a run into a memory limit, compress and accelerate the model, benchmark it honestly and serve it under load. Labs use a laptop CPU, a free notebook GPU and public data.
 
@@ -30,11 +30,11 @@ Participants follow one small model from data to a served endpoint on a single m
 
 | Unit | Title | Sessions | Slides |
 |---|---|---|---|
-| Day 1 | REPLACE: the theme of this unit, in a few words | REPLACE: the title of Session 1; REPLACE: the title of Session 2; REPLACE: the title of Session 3; REPLACE: the title of Session 4 | [`slides/day1.html`](slides/day1.html) |
-| Day 2 | REPLACE: the theme of this unit, in a few words | REPLACE: the title of Session 1; REPLACE: the title of Session 2; REPLACE: the title of Session 3; REPLACE: the title of Session 4 | [`slides/day2.html`](slides/day2.html) |
-| Day 3 | REPLACE: the theme of this unit, in a few words | REPLACE: the title of Session 1; REPLACE: the title of Session 2; REPLACE: the title of Session 3; REPLACE: the title of Session 4 | [`slides/day3.html`](slides/day3.html) |
-| Day 4 | REPLACE: the theme of this unit, in a few words | REPLACE: the title of Session 1; REPLACE: the title of Session 2; REPLACE: the title of Session 3; REPLACE: the title of Session 4 | [`slides/day4.html`](slides/day4.html) |
-| Capstone | Capstone project presentations |  | [`slides/capstone.html`](slides/capstone.html) |
+| Day 1 | Estimates first | Deployment paradigms from data centre to microcontroller; Roofline model and arithmetic intensity; Finding the binding constraint first; Tensors, operators and automatic differentiation | [`slides/day1.html`](slides/day1.html) |
+| Day 2 | Frameworks and training | Eager execution, graph capture and compilation; Training memory; Mixed precision and activation checkpointing; Input pipelines and data loading | [`slides/day2.html`](slides/day2.html) |
+| Day 3 | Compression, acceleration and honest benchmarks | Numerical formats and post-training quantisation with calibration; Pruning and distillation, with the accuracy cost measured; Vectorisation, tiling and operator fusion; Benchmark hygiene and percentiles | [`slides/day3.html`](slides/day3.html) |
+| Day 4 | Serving and the decision | Latency budgets and queueing under load; Dynamic batching and key-value caching; Energy per inference; hand-off to DEV-OPS-201; Two targets and a ship, restrict or hold decision | [`slides/day4.html`](slides/day4.html) |
+| Capstone | Capstone: one model, two targets, one decision |  | [`slides/capstone.html`](slides/capstone.html) |
 <!-- /academy:units -->
 
 ## Case study
@@ -48,22 +48,22 @@ Every lab is a notebook in `labs/`. Open it in Google Colab from the course page
 
 | | Session | Lab | File |
 |---|---|---|---|
-| 1.1 | Day 1 · Session 1 | REPLACE: what participants build in lab 1.1 | [`D1_1.ipynb`](labs/D1_1.ipynb) |
-| 1.2 | Day 1 · Session 2 | REPLACE: what participants build in lab 1.2 | [`D1_2.ipynb`](labs/D1_2.ipynb) |
-| 1.3 | Day 1 · Session 3 | REPLACE: what participants build in lab 1.3 | [`D1_3.ipynb`](labs/D1_3.ipynb) |
-| 1.4 | Day 1 · Session 4 | REPLACE: what participants build in lab 1.4 | [`D1_4.ipynb`](labs/D1_4.ipynb) |
-| 2.1 | Day 2 · Session 1 | REPLACE: what participants build in lab 2.1 | [`D2_1.ipynb`](labs/D2_1.ipynb) |
-| 2.2 | Day 2 · Session 2 | REPLACE: what participants build in lab 2.2 | [`D2_2.ipynb`](labs/D2_2.ipynb) |
-| 2.3 | Day 2 · Session 3 | REPLACE: what participants build in lab 2.3 | [`D2_3.ipynb`](labs/D2_3.ipynb) |
-| 2.4 | Day 2 · Session 4 | REPLACE: what participants build in lab 2.4 | [`D2_4.ipynb`](labs/D2_4.ipynb) |
-| 3.1 | Day 3 · Session 1 | REPLACE: what participants build in lab 3.1 | [`D3_1.ipynb`](labs/D3_1.ipynb) |
-| 3.2 | Day 3 · Session 2 | REPLACE: what participants build in lab 3.2 | [`D3_2.ipynb`](labs/D3_2.ipynb) |
-| 3.3 | Day 3 · Session 3 | REPLACE: what participants build in lab 3.3 | [`D3_3.ipynb`](labs/D3_3.ipynb) |
-| 3.4 | Day 3 · Session 4 | REPLACE: what participants build in lab 3.4 | [`D3_4.ipynb`](labs/D3_4.ipynb) |
-| 4.1 | Day 4 · Session 1 | REPLACE: what participants build in lab 4.1 | [`D4_1.ipynb`](labs/D4_1.ipynb) |
-| 4.2 | Day 4 · Session 2 | REPLACE: what participants build in lab 4.2 | [`D4_2.ipynb`](labs/D4_2.ipynb) |
-| 4.3 | Day 4 · Session 3 | REPLACE: what participants build in lab 4.3 | [`D4_3.ipynb`](labs/D4_3.ipynb) |
-| 4.4 | Day 4 · Session 4 | REPLACE: what participants build in lab 4.4 | [`D4_4.ipynb`](labs/D4_4.ipynb) |
+| 1.1 | Day 1 · Session 1 | Place the box reader on five targets | [`D1_1.ipynb`](labs/D1_1.ipynb) |
+| 1.2 | Day 1 · Session 2 | Measure your roofs and place three kernels | [`D1_2.ipynb`](labs/D1_2.ipynb) |
+| 1.3 | Day 1 · Session 3 | Predict, then profile, a training step | [`D1_3.ipynb`](labs/D1_3.ipynb) |
+| 1.4 | Day 1 · Session 4 | Inside one training step | [`D1_4.ipynb`](labs/D1_4.ipynb) |
+| 2.1 | Day 2 · Session 1 | Eager overhead and a captured graph | [`D2_1.ipynb`](labs/D2_1.ipynb) |
+| 2.2 | Day 2 · Session 2 | A memory budget by hand, then measured | [`D2_2.ipynb`](labs/D2_2.ipynb) |
+| 2.3 | Day 2 · Session 3 | Fit a training run into a fixed memory limit | [`D2_3.ipynb`](labs/D2_3.ipynb) |
+| 2.4 | Day 2 · Session 4 | Feed the step | [`D2_4.ipynb`](labs/D2_4.ipynb) |
+| 3.1 | Day 3 · Session 1 | Quantise by hand | [`D3_1.ipynb`](labs/D3_1.ipynb) |
+| 3.2 | Day 3 · Session 2 | Quantise, prune and distil the classifier and plot the Pareto frontier | [`D3_2.ipynb`](labs/D3_2.ipynb) |
+| 3.3 | Day 3 · Session 3 | Speed up a matrix multiply by vectorising, tiling and compiling | [`D3_3.ipynb`](labs/D3_3.ipynb) |
+| 3.4 | Day 3 · Session 4 | A benchmark you can defend | [`D3_4.ipynb`](labs/D3_4.ipynb) |
+| 4.1 | Day 4 · Session 1 | Find the knee | [`D4_1.ipynb`](labs/D4_1.ipynb) |
+| 4.2 | Day 4 · Session 2 | Serve a small transformer with batching and a key-value cache, and load-test it | [`D4_2.ipynb`](labs/D4_2.ipynb) |
+| 4.3 | Day 4 · Session 3 | Joules per box | [`D4_3.ipynb`](labs/D4_3.ipynb) |
+| 4.4 | Day 4 · Session 4 | Ship, restrict or hold | [`D4_4.ipynb`](labs/D4_4.ipynb) |
 <!-- /academy:labs -->
 
 ## Capstone

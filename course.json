@@ -101,7 +101,7 @@
       "id": "1.1",
       "title": "Place the box reader on five targets",
       "minutes": 40,
-      "summary": "Addition to the entry's lab lines. count the box reader's parameters and operations, check which of five coded targets can hold it, bound its time per box on each, then measure it on your laptop.",
+      "summary": "Addition to the entry's lab lines. Count the box reader's parameters and operations, check which of five coded targets can hold it, bound its time per box on each, then measure it on your laptop.",
       "href": "D1_1.ipynb",
       "steps": [
        {
@@ -144,7 +144,7 @@
       "id": "1.2",
       "title": "Measure your roofs and place three kernels",
       "minutes": 40,
-      "summary": "Addition to the entry's lab lines. measure this machine's bandwidth and compute roofs, work out the arithmetic intensity of three kernels by hand, predict their times and place them on your roofline.",
+      "summary": "Addition to the entry's lab lines. Measure this machine's bandwidth and compute roofs, work out the arithmetic intensity of three kernels by hand, predict their times and place them on your roofline.",
       "href": "D1_2.ipynb",
       "steps": [
        {
@@ -188,7 +188,7 @@
       "id": "1.3",
       "title": "Predict, then profile, a training step",
       "minutes": 45,
-      "summary": "From the entry's lab lines: fill an estimate sheet for three described workloads, estimate one training step of the box reader here, then profile it and split step time into data loading, compute and memory traffic.",
+      "summary": "From the entry's lab lines: Fill an estimate sheet for three described workloads, estimate one training step of the box reader here, then profile it and split step time into data loading, compute and memory traffic.",
       "href": "D1_3.ipynb",
       "steps": [
        {
@@ -232,7 +232,7 @@
       "id": "1.4",
       "title": "Inside one training step",
       "minutes": 40,
-      "summary": "Addition to the entry's lab lines. walk the graph of one loss, count forward and backward operations per layer, list what autograd saves for the backward pass, and write the backward of a linear layer.",
+      "summary": "Addition to the entry's lab lines. Walk the graph of one loss, count forward and backward operations per layer, list what autograd saves for the backward pass, and write the backward of a linear layer.",
       "href": "D1_4.ipynb",
       "steps": [
        {
@@ -284,7 +284,7 @@
       "id": "2.1",
       "title": "Eager overhead and a captured graph",
       "minutes": 40,
-      "summary": "Addition to the entry's lab lines. find the size below which an operator call is pure overhead, batch small calls into one, capture the box reader as a graph, and compile it where a compiler is available.",
+      "summary": "Addition to the entry's lab lines. Find the size below which an operator call is pure overhead, batch small calls into one, capture the box reader as a graph, and compile it where a compiler is available.",
       "href": "D2_1.ipynb",
       "steps": [
        {
@@ -327,7 +327,7 @@
       "id": "2.2",
       "title": "A memory budget by hand, then measured",
       "minutes": 40,
-      "summary": "Addition to the entry's lab lines. write the training memory budget of the box reader by hand, measure peak memory at three batch sizes, and read the activation cost per box from the slope.",
+      "summary": "Addition to the entry's lab lines. Write the training memory budget of the box reader by hand, measure peak memory at three batch sizes, and read the activation cost per box from the slope.",
       "href": "D2_2.ipynb",
       "steps": [
        {
@@ -370,7 +370,7 @@
       "id": "2.3",
       "title": "Fit a training run into a fixed memory limit",
       "minutes": 45,
-      "summary": "From the entry's lab lines: the wide box reader runs out of a 128 MiB limit at batch 256; budget it, apply mixed precision and checkpointing, and train under the limit with a run log.",
+      "summary": "From the entry's lab lines: The wide box reader runs out of a 128 MiB limit at batch 256; budget it, apply mixed precision and checkpointing, and train under the limit with a run log.",
       "href": "D2_3.ipynb",
       "steps": [
        {
@@ -413,7 +413,7 @@
       "id": "2.4",
       "title": "Feed the step",
       "minutes": 40,
-      "summary": "Addition to the entry's lab lines. measure how long the box reader's training step waits for the supplied box loader, then decode once, transform in batches and add workers, and table the step time after each fix.",
+      "summary": "Addition to the entry's lab lines. Measure how long the box reader's training step waits for the supplied box loader, then decode once, transform in batches and add workers, and table the step time after each fix.",
       "href": "D2_4.ipynb",
       "steps": [
        {
@@ -465,7 +465,7 @@
       "id": "3.1",
       "title": "Quantise by hand",
       "minutes": 40,
-      "summary": "Addition to the entry's lab lines. round one tensor to four formats, quantise the box reader's weights per tensor and per channel, calibrate activation ranges two ways, and measure overall and per-class accuracy of the quantised model.",
+      "summary": "Addition to the entry's lab lines. Round one tensor to four formats, quantise the box reader's weights per tensor and per channel, calibrate activation ranges two ways, and measure overall and per-class accuracy of the quantised model.",
       "href": "D3_1.ipynb",
       "steps": [
        {
@@ -508,7 +508,7 @@
       "id": "3.2",
       "title": "Quantise, prune and distil the classifier and plot the Pareto frontier",
       "minutes": 45,
-      "summary": "From the entry's lab lines: build at least four variants of the box reader (8-bit, magnitude-pruned, channel-pruned, distilled), measure overall and per-class accuracy, size and latency for each, and plot the Pareto frontier.",
+      "summary": "From the entry's lab lines: Build at least four variants of the box reader (8-bit, magnitude-pruned, channel-pruned, distilled), measure overall and per-class accuracy, size and latency for each, and plot the Pareto frontier.",
       "href": "D3_2.ipynb",
       "steps": [
        {
@@ -552,7 +552,7 @@
       "id": "3.3",
       "title": "Speed up a matrix multiply by vectorising, tiling and compiling",
       "minutes": 40,
-      "summary": "From the entry's lab lines: take a matrix multiply from Python loops to vectorised, compiled, reordered and tiled versions, place each on your roofline in operations per second, and fuse bias and activation into one pass.",
+      "summary": "From the entry's lab lines: Take a matrix multiply from Python loops to vectorised, compiled, reordered and tiled versions, place each on your roofline in operations per second, and fuse bias and activation into one pass.",
       "href": "D3_3.ipynb",
       "steps": [
        {
@@ -595,7 +595,7 @@
       "id": "3.4",
       "title": "A benchmark you can defend",
       "minutes": 40,
-      "summary": "Addition to the entry's lab lines. run the supplied naive benchmark of the served box reader twice, then fix it with warm-up, fixed inputs, repetitions and percentiles, repeat it five times and write a benchmark report.",
+      "summary": "Addition to the entry's lab lines. Run the supplied naive benchmark of the served box reader twice, then fix it with warm-up, fixed inputs, repetitions and percentiles, repeat it five times and write a benchmark report.",
       "href": "D3_4.ipynb",
       "steps": [
        {
@@ -648,7 +648,7 @@
       "id": "4.1",
       "title": "Find the knee",
       "minutes": 40,
-      "summary": "Addition to the entry's lab lines. measure the served box reader's service time, load it at four arrival rates in an open loop, compare the percentiles with a queue simulation, and choose the highest rate that keeps the 99th percentile inside the budget.",
+      "summary": "Addition to the entry's lab lines. Measure the served box reader's service time, load it at four arrival rates in an open loop, compare the percentiles with a queue simulation, and choose the highest rate that keeps the 99th percentile inside the budget.",
       "href": "D4_1.ipynb",
       "steps": [
        {
@@ -691,7 +691,7 @@
       "id": "4.2",
       "title": "Serve a small transformer with batching and a key-value cache, and load-test it",
       "minutes": 45,
-      "summary": "From the entry's lab lines: add a key-value cache to the row-order model and prove its output unchanged, size the cache, serve the model with dynamic batching, and load-test three batching settings, five runs each.",
+      "summary": "From the entry's lab lines: Add a key-value cache to the row-order model and prove its output unchanged, size the cache, serve the model with dynamic batching, and load-test three batching settings, five runs each.",
       "href": "D4_2.ipynb",
       "steps": [
        {
@@ -734,7 +734,7 @@
       "id": "4.3",
       "title": "Joules per box",
       "minutes": 40,
-      "summary": "Addition to the entry's lab lines. measure the busy time per box at two batch sizes, read a power counter or state a power assumption, estimate energy per 1,000 boxes for three variants with a range, and write the hand-off sheet for operations.",
+      "summary": "Addition to the entry's lab lines. Measure the busy time per box at two batch sizes, read a power counter or state a power assumption, estimate energy per 1,000 boxes for three variants with a range, and write the hand-off sheet for operations.",
       "href": "D4_3.ipynb",
       "steps": [
        {
@@ -777,7 +777,7 @@
       "id": "4.4",
       "title": "Ship, restrict or hold",
       "minutes": 40,
-      "summary": "Addition to the entry's lab lines. check a supplied results table for the row-order model on two coded targets against a practice requirement sheet, decide ship, restrict or hold for each, run the one-thread stand-in for a second target, and plan your capstone measurements.",
+      "summary": "Addition to the entry's lab lines. Check a supplied results table for the row-order model on two coded targets against a practice requirement sheet, decide ship, restrict or hold for each, run the one-thread stand-in for a second target, and plan your capstone measurements.",
       "href": "D4_4.ipynb",
       "steps": [
        {
