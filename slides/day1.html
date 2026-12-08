@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="deck" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 1 · Estimates first · Machine Learning Systems on One Machine</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="day1.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<div class="deck" data-course="Machine Learning Systems on One Machine" data-track="ai-engineering" data-day="Day 1">
+<!-- ======================= OPENING (counts to session 1) ======================= -->
+<section class="slide title" id="title" data-auto="title" data-minutes="2" data-label="Welcome" data-n="1">
+  <div class="kicker">SDAIA Academy · Machine Learning Systems on One Machine</div>
+  <h1>Estimates first</h1>
+  <p class="lead mt">Day 1: Five targets, two roofs, one training step predicted and then profiled</p>
+  <div class="meta"><span class="track">AI Engineering Track</span><span>4 teaching days + capstone day</span><span>4 sessions · 4 labs</span><span>DEV-INF-201</span></div>
+  <aside class="notes"><p>Welcome the room. Two questions by show of hands: who has trained a network and then wondered why one step took as long as it did; who has had a model that worked in a notebook and did not fit where it had to run. This is a 200-level course: participants write Python with array libraries and have trained a small network (FND-PRG-101, FND-AIC-101); the memory hierarchy is assumed at the level of FND-PRG-105. The rhythm of every day: estimate first, then measure, then optimise.</p></aside>
+</section>
+
+<section class="slide" id="four-days-one-model" data-label="The course" data-minutes="2" data-n="2">
+  <div class="kicker">The course at a glance</div>
+  <h2>Four days follow one small model from data to a served endpoint; the fifth defends it</h2>
+  <div class="cols cols-4 gap-s">
+    <div class="card c-teal"><h4>Day 1 · Estimate</h4><p class="small mb0">Targets, the roofline, the binding constraint, what a training step is made of.</p></div>
+    <div class="card c-cyan"><h4>Day 2 · Train</h4><p class="small mb0">Overhead and compilation, the memory budget, mixed precision, the input pipeline.</p></div>
+    <div class="card c-coral"><h4>Day 3 · Shrink</h4><p class="small mb0">Quantisation, pruning, distillation, faster kernels, a benchmark you can defend.</p></div>
+    <div class="card c-purple"><h4>Day 4 · Serve</h4><p class="small mb0">Queues, batching, a key-value cache, energy, a ship, restrict or hold decision.</p></div>
+  </div>
+  <div class="callout tip mt"><b>Capstone day.</b> One model taken to two targets, with a benchmark report and a ship, restrict or hold memo, defended in ten minutes.</div>
+  <aside class="notes"><p>One sentence per day. Tell the room that every lab saves a run log into labs/artifacts/ and that five of them are graded: 1.3, 2.3, 3.2, 3.3 and 4.2. The capstone re-uses the methods of every day on their own measurements.</p></aside>
+</section>
+
+<section class="slide" id="ai-policy" data-label="How we work" data-minutes="1" data-n="3">
+  <div class="kicker">How this course uses AI</div>
+  <h2>Your first estimates are your own; then an assistant may tutor; the capstone is open</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-navy"><h4>AI off</h4><p class="small mb0">The supervised estimation check, and your first attempt at every roofline and memory estimate (marked in the labs).</p></div>
+    <div class="card c-teal"><h4>AI tutor</h4><p class="small mb0">In the labs and the self-study modules an assistant may explain an error or an idea. It does not write your solution.</p></div>
+    <div class="card c-coral"><h4>AI full</h4><p class="small mb0">In the capstone any tool is allowed, and you defend every number live.</p></div>
+  </div>
+  <aside class="notes"><p>The policy is the catalog entry's, as written: AI-off for the supervised check and first attempts at memory and roofline estimates, AI-tutor in labs and self-study modules, AI-full in the capstone, defended live. The AI-off tasks today: Lab 1.2 task 3 and Lab 1.3 task 1.</p></aside>
+</section>
+
+<section class="slide" id="the-survey-contractor" data-label="Case study" data-minutes="2" data-n="4">
+  <div class="kicker">One case all week</div>
+  <h2>A field survey contractor reads handwritten digit boxes on scanned tally sheets</h2>
+  <p class="lead">Enumerators write counts in boxes on paper. The sheets are scanned, and a small classifier, the box reader, reads every box.</p>
+  <div class="cols cols-3 gap-s mt-s">
+    <div class="card c-teal flat"><h4>The box reader</h4><p class="small mb0">Three convolutions and a small head; it must run on the office laptop and on a single-board computer at the scanning station.</p></div>
+    <div class="card c-cyan flat"><h4>The row-order model</h4><p class="small mb0">A small decoder-only transformer that re-orders a row of readings; served on Day 4.</p></div>
+    <div class="card c-coral flat"><h4>Public data</h4><p class="small mb0">The UCI handwritten digits that ship with scikit-learn stand in for the scanned boxes.</p></div>
+  </div>
+  <aside class="notes"><p>The company has no name on purpose, nor do its region, targets or people: roles only (the operations lead who owns the requirement sheet, the scanning-station technician; the participant is the ML systems engineer). Targets are coded LP-1, NB-1, SB-1, DC-1, MC-1 with round illustrative figures. Data: Alpaydin and Kaynak, Optical Recognition of Handwritten Digits, UCI Machine Learning Repository, CC BY 4.0; scikit-learn ships 1,797 boxes of 8 by 8 counts, which the labs upsample to the scanner's 32 by 32 crop. Nothing is downloaded and nothing of it is committed. The rows of the row-order model are synthetic. Problems are planted in the data and the code; do not list them.</p></aside>
+</section>
+
+<section class="slide" id="setup-check" data-label="Setup" data-minutes="2" data-n="5">
+  <div class="kicker">Lab environment</div>
+  <h2>Clone, sync, run the first cell</h2>
+  <div class="cols cols-2">
+    <ol class="bullets">
+      <li>Colab: open Lab 1.1 from the course page; the first cell clones the repository and installs the serving packages.</li>
+      <li>Laptop: clone, then <code>uv sync</code> in <code>labs/</code>. The first sync downloads the framework once.</li>
+      <li>No model key and no model download: every model is trained by the labs in seconds to minutes.</li>
+    </ol>
+    <pre class="code s" data-file="terminal (laptop option)"><code class="language-bash">git <span class="hljs-built_in">clone</span> https://github.com/SDAIAAcademy/dev-inf-201
+<span class="hljs-built_in">cd</span> dev-inf-201/labs
+uv <span class="hljs-built_in">sync</span>
+uv run jupyter lab</code></pre>
+  </div>
+  <aside class="notes"><p>Everyone runs the first cell of Lab 1.1 now: it prints the machine (system, architecture, logical processors, framework threads) and trains the reference box reader once, in about twenty seconds on a laptop; later labs load it from labs/artifacts/. Common failures: Windows paths that are too long (set UV_PROJECT_ENVIRONMENT to a short folder before uv sync); a proxy that blocks the package index (use Colab). The same four lines work in PowerShell, one per line. Set DINF_QUICK=1 for a smaller, faster run.</p></aside>
+</section>
+
+<section class="slide" id="agenda" data-auto="agenda" data-minutes="1" data-label="Agenda" data-n="6">
+  <div class="kicker">Today</div>
+  <h2>Estimates first</h2>
+  <div class="agenda"><div class="item"><div><b>Session 1 · Deployment paradigms from data centre to microcontroller</b><small>The same model meets five targets; memory, compute, bandwidth and power decide where it can run</small></div></div><div class="item"><div><b>Session 2 · Roofline model and arithmetic intensity</b><small>Two roofs, measured, and the arithmetic intensity that says which one a kernel hits</small></div></div><div class="item"><div><b>Session 3 · Finding the binding constraint first</b><small>Data, algorithm or machine: estimate first, then profile one step and explain the gap</small></div></div><div class="item"><div><b>Session 4 · Tensors, operators and automatic differentiation</b><small>What a framework builds when you call a layer, and what the backward pass costs and keeps</small></div></div></div>
+</section>
+
+<!-- ======================= SESSION 1 ======================= -->
+<section class="slide section" id="s1" data-auto="section" data-session="1" data-label="Session 1" data-minutes="1" data-n="7">
+  <div class="kicker">Session 1</div>
+  <h1>Deployment paradigms from data centre to microcontroller</h1>
+  <ul class="bullets outcomes"><li>Compare five deployment targets by memory, compute, bandwidth and power</li><li>Compute a model's weight and activation memory and check it fits a target</li><li>Bound the time per prediction from compute alone and compare it with a measurement</li></ul>
+  <div class="sess-no">01</div>
+</section>
+
+<section class="slide" id="one-model-many-homes" data-lo="LO1" data-label="Paradigms" data-minutes="3" data-n="8" data-session="1">
+  <div class="kicker">Deployment paradigms</div>
+  <h2>The same model can live in a data centre, a laptop or a sensor, and each home changes the question</h2>
+  <div class="flow">
+    <div class="step c-navy"><b>Cloud</b>Shared accelerators; pay per hour; the network sits between user and model</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Edge</b>A laptop or a single-board computer next to the work; no network needed</div>
+    <div class="arrow">→</div>
+    <div class="step c-coral"><b>Tiny</b>A microcontroller in a device; kilobytes of memory, milliwatts of power</div>
+  </div>
+  <ul class="bullets small mt">
+    <li>Moving right gives privacy, no network wait and low cost per prediction.</li>
+    <li>Moving right takes away memory, compute and the freedom to update.</li>
+  </ul>
+  <aside class="notes"><p>Ask the room where the box reader should run. The answer is "both": the office reads archives in bulk on a laptop, and the scanning station reads boxes as they arrive, with no reliable network. That is why the capstone has two targets.</p></aside>
+</section>
+
+<section class="slide" id="five-targets" data-lo="LO1" data-label="Five targets" data-minutes="4" data-n="9" data-session="1">
+  <div class="kicker">Orders of magnitude</div>
+  <h2>Five classes of target span six orders of magnitude in compute and memory</h2>
+  <table class="t small">
+    <tr><th>Target</th><th class="num">GFLOP/s</th><th class="num">GB/s</th><th class="num">Memory</th><th class="num">Watts</th></tr>
+    <tr><td><b>DC-1</b> Data-centre accelerator</td><td class="num">60,000</td><td class="num">2,000</td><td class="num">40 GB</td><td class="num">400</td></tr>
+    <tr><td><b>NB-1</b> Free notebook GPU</td><td class="num">8,000</td><td class="num">300</td><td class="num">15 GB</td><td class="num">70</td></tr>
+    <tr class="hl"><td><b>LP-1</b> Laptop CPU</td><td class="num">400</td><td class="num">50</td><td class="num">4 GB</td><td class="num">30</td></tr>
+    <tr class="hl"><td><b>SB-1</b> Single-board computer</td><td class="num">30</td><td class="num">4</td><td class="num">1 GB</td><td class="num">6</td></tr>
+    <tr><td><b>MC-1</b> Microcontroller</td><td class="num">0.2</td><td class="num">0.2</td><td class="num">256 KB</td><td class="num">0.1</td></tr>
+  </table>
+  <p class="caption">Peak compute, memory bandwidth, memory for the model and power. Round, illustrative figures for a class of device; not the figures of any product. The labs use this sheet.</p>
+  <aside class="notes"><p>These are the course's own round figures, chosen to show the spread, and the lab uses them as given data. Real devices in each class vary by a factor of several; Lab 1.2 replaces the LP-1 line with roofs measured on each participant's own machine. The free notebook GPU is not guaranteed: Colab's FAQ says free resources and their limits vary over time. Sources: Colab FAQ.</p></aside>
+</section>
+
+<section class="slide" id="fit-before-speed" data-lo="LO1" data-label="Fit first" data-minutes="3" data-n="10" data-session="1">
+  <div class="kicker">The first question</div>
+  <h2>Ask whether it fits before asking how fast it runs</h2>
+  <div class="cols cols-2">
+    <div class="stack">
+      <div class="card c-teal flat"><h4>Weights</h4><p class="small mb0">Parameters x bytes per number. Read once per batch.</p></div>
+      <div class="card c-cyan flat"><h4>Activations</h4><p class="small mb0">At inference, only the layer running now: its input and its output.</p></div>
+      <div class="card c-coral flat"><h4>The runtime</h4><p class="small mb0">The framework itself, buffers, the operating system: often larger than a small model.</p></div>
+    </div>
+    <div class="card c-navy"><h4>A parallel example</h4><p class="small mb0">A detector with 5 million parameters in float32 holds 20 MB of weights. Its largest layer at batch 1 reads a 2 MB input and writes a 2 MB output. It fits a 1 GB board easily, and no microcontroller with 512 KB.</p></div>
+  </div>
+  <aside class="notes"><p>The example is a different model on purpose: participants work the box reader's own numbers in the lab. Stress the third card: on a single-board computer the framework's own memory can dwarf a one-megabyte model, which is one reason device runtimes exist (DEV-INF-303 goes there).</p></aside>
+</section>
+
+<section class="slide" id="bytes-per-number" data-lo="LO1" data-label="Formats" data-minutes="2" data-n="11" data-session="1">
+  <div class="kicker">Number formats</div>
+  <h2>Halving the bytes per number halves the weights, and often the time to move them</h2>
+  <div class="bars">
+    <div class="row"><span>float32</span><div class="bar c-navy" style="--w:100%"></div><span class="val">4 bytes</span></div>
+    <div class="row"><span>float16, bfloat16</span><div class="bar c-teal" style="--w:50%"></div><span class="val">2 bytes</span></div>
+    <div class="row"><span>int8</span><div class="bar c-cyan" style="--w:25%"></div><span class="val">1 byte</span></div>
+    <div class="row"><span>int4</span><div class="bar c-coral" style="--w:12.5%"></div><span class="val">half a byte</span></div>
+  </div>
+  <div class="callout warn mt"><b>Smaller is not automatically faster.</b> A format is fast only where the target has a kernel for it: Day 3 measures this.</div>
+  <aside class="notes"><p>Keep this to the arithmetic. Formats and what they do to accuracy are Day 3, Session 1.</p></aside>
+</section>
+
+<section class="slide" id="lower-bound" data-lo="LO1" data-label="A lower bound" data-minutes="4" data-n="12" data-session="1">
+  <div class="kicker">The first estimate</div>
+  <h2>No target finishes faster than its compute or its memory allows</h2>
+  <div class="cols cols-2">
+    <div class="stack">
+      <div class="stat center"><div class="big">t ≥ max( W / P , Q / B )</div><div class="lbl">W operations, P peak compute; Q bytes moved, B bandwidth</div></div>
+      <p class="small">At batch 1 every weight is read for one prediction, so Q is at least the weights.</p>
+    </div>
+    <div class="card c-navy"><h4>The parallel detector on SB-1</h4><p class="small mb0">2 GFLOP per image / 30 GFLOP/s = 67 ms. 20 MB of weights / 4 GB/s = 5 ms. The bound is 67 ms, set by compute: about 15 images a second at the very best.</p></div>
+  </div>
+  <div class="callout note mt"><b>A floor, not a forecast.</b> Real code adds fixed costs the bound leaves out.</div>
+  <aside class="notes"><p>Write the formula on the board. The bound is the roofline of the next session in its simplest form. Ask what would make the memory term win for the detector (a larger model with fewer operations per weight, or a slower memory). In the lab participants compute the bound for all five targets, then measure their laptop and find a ratio far above 1 at batch 1.</p></aside>
+</section>
+
+<section class="slide" id="what-limits-each" data-lo="LO1" data-label="What limits" data-minutes="3" data-n="13" data-session="1">
+  <div class="kicker">Beyond the numbers</div>
+  <h2>Each home has a limit that the table does not show</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-navy"><h4>Data centre, notebook GPU</h4><p class="small mb0">Cost per hour, a queue for the accelerator, a network between the user and the model; free notebook GPUs come and go.</p></div>
+    <div class="card c-teal"><h4>Laptop, single-board computer</h4><p class="small mb0">Shared with everything else running, heat that throttles the clock, no accelerator or a small one.</p></div>
+    <div class="card c-coral"><h4>Microcontroller</h4><p class="small mb0">No operating system to speak of, kilobytes of memory, integer arithmetic, an update means reflashing.</p></div>
+  </div>
+  <aside class="notes"><p>The shared laptop matters this week: other programs on the machine change every timing. That is why every lab's run log records the machine and why Day 3 teaches benchmark hygiene. Pointers: DEV-INF-303 (edge and on-device), DEV-INF-304 (microcontrollers), DEV-INF-302 (accelerators and capacity).</p></aside>
+</section>
+
+<section class="slide" id="hierarchy-recap" data-lo="LO1" data-label="Recap" data-minutes="2" data-n="14" data-session="1">
+  <div class="kicker">Recap from FND-PRG-105</div>
+  <h2>Every byte a kernel uses comes from somewhere slower than the arithmetic unit</h2>
+  <div class="flow">
+    <div class="step c-navy"><b>Registers</b>Used at the speed of arithmetic</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Caches</b>Kilobytes to megabytes; fast if the data is reused soon</div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Main memory</b>Gigabytes; the bandwidth roof of this week</div>
+    <div class="arrow">→</div>
+    <div class="step c-coral"><b>Storage, network</b>Where data loading waits</div>
+  </div>
+  <aside class="notes"><p>One recap slide: the memory hierarchy is a prerequisite (FND-PRG-105, "Inside one machine"). Anyone who missed it reads that course's first session before Session 2.</p></aside>
+</section>
+
+<section class="slide" id="check-fit-first" data-lo="LO1" data-label="Checkpoint" data-minutes="3" data-n="15" data-session="1">
+  <div class="kicker">Checkpoint</div>
+  <h2>Where can this model run at all?</h2>
+  <div class="quiz" data-type="single" data-lo="LO1" data-id="check-fit-first-q1">
+    <p class="lead">A keyword spotter has 300,000 parameters in float32. Its largest layer at batch 1 needs 0.5 MB for input and output together. Which targets of the sheet can hold it?</p>
+    <div class="opts">
+      <div class="opt" data-why="Counts parameters as bytes: 300,000 float32 parameters are 1.2 MB, which already exceeds 256 KB" data-k="A">All five, since 300,000 is a small number</div>
+      <div class="opt" data-ok data-k="B">DC-1, NB-1, LP-1 and SB-1, but not MC-1</div>
+      <div class="opt" data-why="Treats the notebook GPU's memory as reserved for training; 1.7 MB fits any of the four larger targets" data-k="C">Only DC-1 and LP-1</div>
+      <div class="opt" data-why="Confuses fit with speed: memory decides whether it runs, compute decides how fast" data-k="D">Only DC-1 and NB-1, which have accelerators</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Weights 1.2 MB plus 0.5 MB of activations is about 1.7 MB: every target but the 256 KB microcontroller holds it.</div>
+  </div>
+  <aside class="notes"><p>Answer: DC-1, NB-1, LP-1 and SB-1. If many pick "all five", write 300,000 x 4 bytes on the board. Then point out that 8-bit weights (0.3 MB) still do not fit 256 KB with the activations: a microcontroller needs a smaller model, not only a smaller format.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-1-1" data-auto="lab" data-lab="1.1" data-label="Lab 1.1" data-n="16" data-session="1">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 1.1 · 40 min</div><h2>Place the box reader on five targets</h2><p class="lead small">Addition to the entry's lab lines. Count the box reader's parameters and operations, check which of five coded targets can hold it, bound its time per box on each, then measure it on your laptop.</p><a class="nb" href="../labs/D1_1.ipynb">D1_1.ipynb</a></div><ul class="checklist"><li>Count parameters and bytes at three number formats <span class="min">6 min</span></li><li>Count the operations of one box with the framework's counter <span class="min">7 min</span></li><li>Check memory fit on the five targets <span class="min">8 min</span></li><li>Bound the time per box on each target <span class="min">10 min</span></li><li>Measure on this laptop and compare with the bound <span class="min">9 min</span></li><li class="stretch">✱ Stretch: Repeat the five-target table for the wide box reader and name the first target it no longer fits</li></ul></div>
+  <aside class="notes"><p>AI-tutor. Watch for two things: weight bytes computed from the state dict size of the file on disk instead of parameters (close enough, but say why they differ), and the measured time at batch 1 compared with LP-1 instead of with the participant's own machine, which is measured in Lab 1.2. The ratio measured over bound is usually tens: the debrief is that a batch of one is dominated by fixed costs, which Day 2 measures. The first cell trains the reference box reader once (about twenty seconds on a laptop); if a laptop is slow, set DINF_QUICK=1.</p></aside>
+</section>
+
+<!-- ======================= SESSION 2 ======================= -->
+<section class="slide section" id="s2" data-auto="section" data-session="2" data-label="Session 2" data-minutes="1" data-n="17">
+  <div class="kicker">Session 2</div>
+  <h1>Roofline model and arithmetic intensity</h1>
+  <ul class="bullets outcomes"><li>Measure a machine's compute roof and bandwidth roof</li><li>Compute the arithmetic intensity of a kernel by hand</li><li>Predict a kernel's time from the roofline and check it</li></ul>
+  <div class="sess-no">02</div>
+</section>
+
+<section class="slide" id="two-roofs" data-lo="LO1" data-label="Two roofs" data-minutes="5" data-n="18" data-session="2">
+  <div class="kicker">The roofline model</div>
+  <h2>Attainable speed is the lower of two roofs: compute, or bandwidth times intensity</h2>
+  <div class="stat center"><div class="big">attainable = min( P , B x I )</div><div class="lbl">P peak operations per second · B bytes per second · I operations per byte</div></div>
+  <ul class="bullets mt">
+    <li><b>Arithmetic intensity</b> I is a property of the kernel and its data reuse, not of the machine.</li>
+    <li>Below the ridge point P / B, a kernel waits for memory; above it, for arithmetic.</li>
+    <li>The model ignores everything else on purpose: that is why it is quick to use.</li>
+  </ul>
+  <aside class="notes"><p>The roofline model is due to Williams, Waterman and Patterson (Communications of the ACM, 2009). Draw the two roofs on the board: a slanted line (bandwidth) meeting a flat line (peak) at the ridge point. MLSys·im, the analytical modelling tool from the open Machine Learning Systems book, sets step time by the larger of compute time and memory-transfer time, the same idea. Sources: MLSys·im documentation.</p></aside>
+</section>
+
+<section class="slide" id="intensity-by-hand" data-lo="LO1" data-label="Intensity" data-minutes="4" data-n="19" data-session="2">
+  <div class="kicker">A worked example</div>
+  <h2>Count the operations, count the bytes at the least, divide</h2>
+  <div class="cols cols-2">
+    <table class="t small">
+      <tr><th>Dot product of two float32 vectors, length n</th><th class="num"></th></tr>
+      <tr><td>Operations: one multiply and one add per element</td><td class="num">2n</td></tr>
+      <tr><td>Bytes read: two vectors of 4 bytes</td><td class="num">8n</td></tr>
+      <tr><td>Bytes written: one number</td><td class="num">4</td></tr>
+      <tr class="hl"><td>Intensity</td><td class="num">0.25</td></tr>
+    </table>
+    <div class="card c-navy"><h4>Rules for the count</h4><p class="small mb0">Every input read once, every output written once: the least traffic the algorithm allows. A real kernel can only move more.</p></div>
+  </div>
+  <div class="callout warn mt"><b>Bytes, not elements.</b> Halving the format doubles the intensity of the same kernel.</div>
+  <aside class="notes"><p>Work it on the board with the room. The lab asks for three other kernels (a vector add, a matrix-vector and a matrix-matrix product) AI-off, so do not do those here. If someone asks about caches: the minimum traffic assumes perfect reuse; Day 3 shows tiling getting close to it.</p></aside>
+</section>
+
+<section class="slide" id="ridge-point" data-lo="LO1" data-label="Ridge point" data-minutes="3" data-n="20" data-session="2">
+  <div class="kicker">One number per machine</div>
+  <h2>The ridge point says how many operations per byte a kernel needs to keep the machine busy</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="stat center"><div class="big">8</div><div class="lbl">LP-1: 400 / 50 FLOP per byte</div></div>
+    <div class="stat center"><div class="big">27</div><div class="lbl">NB-1: 8,000 / 300 FLOP per byte</div></div>
+    <div class="stat center"><div class="big">30</div><div class="lbl">DC-1: 60,000 / 2,000 FLOP per byte</div></div>
+  </div>
+  <p class="lead mt">Accelerators raise compute faster than bandwidth, so the same kernel can be compute-bound on a laptop and memory-bound on a GPU.</p>
+  <aside class="notes"><p>Computed from the target sheet. Ask: a kernel with intensity 10 is bound by what on LP-1, and by what on NB-1? Compute on LP-1 (10 is above 8), memory on NB-1 (10 is below 27).</p></aside>
+</section>
+
+<section class="slide" id="roofline-picture" data-lo="LO1" data-label="The picture" data-minutes="4" data-read="scaled" data-n="21" data-session="2">
+  <div class="kicker">Reading a roofline</div>
+  <h2>Distance below the roof is what an optimisation can still win</h2>
+  <div class="figure">
+    <svg viewBox="0 0 640 300" role="img" aria-label="A roofline on log axes for an illustrative machine of 200 GFLOP/s and 25 GB/s with ridge point 8: a dot product at intensity 0.25 sits on the slanted roof near 6 GFLOP/s, a small convolution at intensity 4 sits below the slanted roof, a large matrix multiply at intensity 100 sits just below the flat roof.">
+      <line x1="60" y1="260" x2="620" y2="260" stroke="currentColor"/>
+      <line x1="60" y1="260" x2="60" y2="20" stroke="currentColor"/>
+      <polyline points="60,250 380,60 620,60" fill="none" stroke="#0f766e" stroke-width="4"/>
+      <text x="390" y="50" font-size="14">peak 200 GFLOP/s</text>
+      <text x="120" y="190" font-size="14" transform="rotate(-31 120 190)">25 GB/s x intensity</text>
+      <circle cx="140" cy="203" r="7" fill="#e4572e"/><text x="152" y="222" font-size="13">dot product, I = 0.25</text>
+      <circle cx="300" cy="150" r="7" fill="#7c3aed"/><text x="312" y="168" font-size="13">small convolution, I = 4</text>
+      <circle cx="540" cy="75" r="7" fill="#0891b2"/><text x="470" y="100" font-size="13">large multiply, I = 100</text>
+      <text x="250" y="290" font-size="13">arithmetic intensity, FLOP per byte (log)</text>
+      <text x="8" y="140" font-size="13" transform="rotate(-90 14 140)">GFLOP/s (log)</text>
+    </svg>
+    <div class="caption">An illustrative machine, not a measurement. Lab 1.2 draws yours.</div>
+  </div>
+  <aside class="notes"><p>The small convolution sits well below the slanted roof: it is memory-bound and still far from the roof, which usually means poor reuse or overhead. The large multiply sits close to the flat roof: little left to win. Participants draw their own roofline in Lab 1.2 from measured roofs.</p></aside>
+</section>
+
+<section class="slide" id="measured-roofs" data-lo="LO1" data-label="Measured roofs" data-minutes="4" data-n="22" data-session="2">
+  <div class="kicker">Stated against measured</div>
+  <h2>Measure your roofs: a datasheet peak is a promise under ideal conditions</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Bandwidth roof</h4><p class="small mb0">Copy an array much larger than the caches; count bytes read and written; take the median of several runs.</p></div>
+    <div class="card c-cyan"><h4>Compute roof</h4><p class="small mb0">A large matrix multiply in the vendor library; 2n³ operations; the median again.</p></div>
+  </div>
+  <div class="callout warn mt"><b>On a shared machine both roofs move.</b> Record what else was running, and measure again before you compare.</div>
+  <aside class="notes"><p>In the lab participants write both measurements. Expect measured roofs well below any datasheet figure on a laptop under load; the class laptops will disagree with each other by a factor of two or more, which is the point.</p></aside>
+</section>
+
+<section class="slide" id="reuse-changes-bytes" data-lo="LO1" data-label="Reuse" data-minutes="4" data-n="23" data-session="2">
+  <div class="kicker">The same work, different bytes</div>
+  <h2>Reuse in the cache raises the intensity a kernel actually achieves</h2>
+  <ul class="bullets">
+    <li>A matrix product reads each input n times in the textbook loop order, or close to once with blocking.</li>
+    <li>Larger batches reuse each weight for more items: intensity grows with the batch.</li>
+    <li>Fusing two element-wise operations reads and writes the data once instead of twice.</li>
+  </ul>
+  <div class="callout tip mt"><b>Optimising is often raising intensity.</b> Day 2 fuses, Day 3 tiles, Day 4 batches.</div>
+  <aside class="notes"><p>This slide links the roofline to the rest of the week. The batch point matters most for inference: at batch 1 a layer reads all its weights for one item, so a model with few operations per weight is memory-bound however fast the processor is.</p></aside>
+</section>
+
+<section class="slide" id="whole-model-roofline" data-lo="LO1" data-label="A whole model" data-minutes="3" data-n="24" data-session="2">
+  <div class="kicker">From kernels to a model</div>
+  <h2>A model is a sequence of kernels; estimate each, then add the times</h2>
+  <table class="t small">
+    <tr><th>Layer, with its work</th><th class="num">Compute, ms</th><th class="num">Memory, ms</th></tr>
+    <tr><td>Early convolutions<br><span class="muted">1.2 GFLOP, 60 MB</span></td><td class="num">40</td><td class="num">15</td></tr>
+    <tr><td>Late convolutions<br><span class="muted">0.7 GFLOP, 12 MB</span></td><td class="num">23</td><td class="num">3</td></tr>
+    <tr><td>Head<br><span class="muted">0.1 GFLOP, 16 MB of weights</span></td><td class="num">3</td><td class="num">4</td></tr>
+  </table>
+  <p class="small mt">The parallel detector on SB-1 (30 GFLOP/s, 4 GB/s). Each layer takes the larger of its two times: 40 + 23 + 4 = 67 ms. The head is memory-bound even though the model as a whole is not.</p>
+  <aside class="notes"><p>Illustrative numbers for the parallel detector, made to add up (2 GFLOP, 88 MB). A whole-model estimate that uses only totals can hide a memory-bound layer. Tools: MLSys·im does this per model for many hardware classes; a roofline spreadsheet does it by hand. Both are analytical estimates, not measurements, as MLSys·im's documentation says.</p></aside>
+</section>
+
+<section class="slide" id="roofline-leaves-out" data-lo="LO1 LO2" data-label="What it leaves out" data-minutes="4" data-n="25" data-session="2">
+  <div class="kicker">Honest limits</div>
+  <h2>The roofline leaves out everything that is not arithmetic or memory traffic</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-coral"><h4>Fixed costs</h4><p class="small mb0">Each framework call, each kernel launch, each Python line: dominant for small work.</p></div>
+    <div class="card c-amber"><h4>Waiting for data</h4><p class="small mb0">Disks, networks and decoding feed the model; the roofline starts once the data is in memory.</p></div>
+    <div class="card c-purple"><h4>Imbalance</h4><p class="small mb0">Threads idle at a barrier, a single slow layer, a queue in front of a server.</p></div>
+  </div>
+  <div class="callout tip mt"><b>So estimate first, then measure.</b> The gap between them names what the model left out.</div>
+  <aside class="notes"><p>This sets up Session 3: the three places time goes (data, algorithm, machine) and the profile that splits a real step.</p></aside>
+</section>
+
+<section class="slide" id="check-roofline" data-lo="LO1" data-label="Checkpoint" data-minutes="3" data-n="26" data-session="2">
+  <div class="kicker">Checkpoint</div>
+  <h2>What limits this kernel?</h2>
+  <div class="quiz" data-type="single" data-lo="LO1" data-id="check-roofline-q1">
+    <p class="lead">A kernel does 6 operations per byte it moves. On a machine of 300 GFLOP/s and 25 GB/s, which roof limits it, and what speed can it reach at most?</p>
+    <div class="opts">
+      <div class="opt" data-why="Takes the peak as the attainable speed without checking intensity against the ridge point of 12" data-k="A">Compute; 300 GFLOP/s</div>
+      <div class="opt" data-why="Divides bandwidth by intensity instead of multiplying: speed grows with operations per byte" data-k="B">Memory; about 4 GFLOP/s</div>
+      <div class="opt" data-why="Reads the ridge point as a speed; 12 is operations per byte, not GFLOP/s" data-k="C">Neither; 12 GFLOP/s at the ridge point</div>
+      <div class="opt" data-ok data-k="D">Memory; 150 GFLOP/s</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The ridge point is 300 / 25 = 12 FLOP per byte; at 6 the kernel sits on the slanted roof: 25 GB/s x 6 = 150 GFLOP/s.</div>
+  </div>
+  <aside class="notes"><p>Answer: memory, 150 GFLOP/s. If the room splits between the first two options, draw the two roofs again and put the point at intensity 6.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-1-2" data-auto="lab" data-lab="1.2" data-label="Lab 1.2" data-n="27" data-session="2">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 1.2 · 40 min</div><h2>Measure your roofs and place three kernels</h2><p class="lead small">Addition to the entry's lab lines. Measure this machine's bandwidth and compute roofs, work out the arithmetic intensity of three kernels by hand, predict their times and place them on your roofline.</p><a class="nb" href="../labs/D1_2.ipynb">D1_2.ipynb</a></div><ul class="checklist"><li>Measure the bandwidth roof <span class="min">7 min</span></li><li>Measure the compute roof <span class="min">7 min</span></li><li>Arithmetic intensity of three kernels by hand (AI-off: first attempt) <span class="min">8 min</span></li><li>Predict, then time, each kernel <span class="min">10 min</span></li><li>Plot your roofline with the three points <span class="min">8 min</span></li><li class="stretch">✱ Stretch: Find the vector length at which the copy falls out of the cache and the bandwidth drops</li></ul></div>
+  <aside class="notes"><p>Task 3 is AI-off: ask participants to close assistants for those eight minutes, then compare with the solution notebook. Watch for bytes counted in elements, and for the copy's bandwidth counted once instead of twice (read and write). Everyone's roofs will differ: ask two neighbours to compare their ridge points. Debrief after the lab: the vector add lands on the slanted roof, the matrix-matrix product near the flat roof, the matrix-vector product in between and memory-bound.</p></aside>
+</section>
+
+<!-- ======================= SESSION 3 ======================= -->
+<section class="slide section" id="s3" data-auto="section" data-session="3" data-label="Session 3" data-minutes="1" data-n="28">
+  <div class="kicker">Session 3</div>
+  <h1>Finding the binding constraint first</h1>
+  <ul class="bullets outcomes"><li>Name whether data, algorithm or machine binds a described workload</li><li>Profile a training step with labelled regions</li><li>Split step time into data loading, compute and memory traffic and explain the gap from the estimate</li></ul>
+  <div class="sess-no">03</div>
+</section>
+
+<section class="slide" id="three-binders" data-lo="LO1 LO2" data-label="Three binders" data-minutes="4" data-n="29" data-session="3">
+  <div class="kicker">Find the binding constraint first</div>
+  <h2>Data, algorithm or machine: one of them sets the time, and fixing the others wins nothing</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-amber"><h4>Data</h4><p class="small mb0">The input cannot arrive faster: storage, network, decoding, augmentation.</p></div>
+    <div class="card c-purple"><h4>Algorithm</h4><p class="small mb0">The work chosen, or the way it is cut into calls, sets the time: redundant work, a batch of one, many tiny calls.</p></div>
+    <div class="card c-teal"><h4>Machine</h4><p class="small mb0">The work is fed and efficient; a roof of the hardware sets the time. Say which roof: compute or memory.</p></div>
+  </div>
+  <div class="callout warn mt"><b>The classic mistake.</b> Buying a faster accelerator for a job that waits on its input.</div>
+  <aside class="notes"><p>These are the three axes this course uses for the binding constraint. A machine-bound job is the only one a faster machine helps. Ask for an example of each from the room's own work.</p></aside>
+</section>
+
+<section class="slide" id="estimate-sheet" data-lo="LO1" data-label="Estimate sheet" data-minutes="4" data-n="30" data-session="3">
+  <div class="kicker">A first-order estimate</div>
+  <h2>Estimate the time of every resource, take the largest, name it</h2>
+  <div class="flow">
+    <div class="step c-amber"><b>Data</b>items x bytes in / input rate</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Compute</b>items x operations / peak</div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Memory</b>items x bytes moved / bandwidth</div>
+    <div class="arrow">→</div>
+    <div class="step c-purple"><b>Calls</b>calls x fixed cost per call</div>
+  </div>
+  <p class="lead mt">A first-order estimate within a factor of two is useful: it tells you where to look, and whether a result is plausible.</p>
+  <aside class="notes"><p>Taking the largest assumes the resources overlap perfectly; adding them assumes none overlap. The truth is in between, and a factor of two covers it. The lab's estimate sheet has three workloads with a different binding constraint each; it is AI-off for the first attempt, and the reference is in the solution notebook.</p></aside>
+</section>
+
+<section class="slide" id="parallel-estimate" data-lo="LO1" data-label="Worked example" data-minutes="4" data-n="31" data-session="3">
+  <div class="kicker">A worked example</div>
+  <h2>Thumbnails of 30,000 scanned sheets on LP-1 wait for the disk, not the processor</h2>
+  <table class="t small">
+    <tr><th>Resource</th><th>Working</th><th class="num">Seconds</th></tr>
+    <tr class="hl"><td>Data</td><td>30,000 x 2 MB / 150 MB/s</td><td class="num">400</td></tr>
+    <tr><td>Compute</td><td>30,000 x 0.5 GFLOP / 400 GFLOP/s</td><td class="num">38</td></tr>
+    <tr><td>Memory</td><td>30,000 x 40 MB / 50 GB/s</td><td class="num">24</td></tr>
+    <tr><td>Calls</td><td>30,000 x 1 ms</td><td class="num">30</td></tr>
+  </table>
+  <p class="small mt">Estimate: about 400 s, bound by data. A faster processor changes nothing; a faster disk, or reading each sheet at lower resolution, does.</p>
+  <aside class="notes"><p>A parallel workload of the same contractor, not one of the lab's three. Ask what the estimate becomes if the sheets are cached in memory first (compute, about 38 s, plus calls if they do not overlap).</p></aside>
+</section>
+
+<section class="slide" id="profile-with-labels" data-lo="LO2" data-label="Labelled profile" data-minutes="4" data-n="32" data-session="3">
+  <div class="kicker">Measure where time goes</div>
+  <h2>Label the regions of a step, then let the profiler fill them in</h2>
+  <pre class="code s" data-file="python · a parallel example: one evaluation step"><code class="language-python"><span class="hljs-keyword">from</span> torch.profiler <span class="hljs-keyword">import</span> profile, record_function, ProfilerActivity
+
+<span class="hljs-keyword">with</span> profile(activities=[ProfilerActivity.CPU]) <span class="hljs-keyword">as</span> prof:
+    <span class="hljs-keyword">for</span> _ <span class="hljs-keyword">in</span> <span class="hljs-built_in">range</span>(<span class="hljs-number">10</span>):
+        <span class="hljs-keyword">with</span> record_function(<span class="hljs-string">&quot;load&quot;</span>):
+            x, y = <span class="hljs-built_in">next</span>(batches)
+        <span class="hljs-keyword">with</span> record_function(<span class="hljs-string">&quot;predict&quot;</span>):
+            out = net(x)
+        <span class="hljs-keyword">with</span> record_function(<span class="hljs-string">&quot;score&quot;</span>):
+            hits += (out.argmax(<span class="hljs-number">1</span>) == y).<span class="hljs-built_in">sum</span>()
+<span class="hljs-built_in">print</span>(prof.key_averages().table(sort_by=<span class="hljs-string">&quot;self_cpu_time_total&quot;</span>, row_limit=<span class="hljs-number">8</span>))
+prof.export_chrome_trace(<span class="hljs-string">&quot;trace.json&quot;</span>)</code></pre>
+  <aside class="notes"><p>The example is an evaluation step, so the training step of the lab stays the participants' to write. Warm up before the profiler starts: the first calls pay one-off costs. The profiler's schedule (wait, warm-up, active) does the same for long runs. The Chrome trace opens in a trace viewer. It is a large file, and the framework writes the file's full path into it: commit the summary, or a trace exported with mlsys_lab.export_trace, which keeps only the file name. Committed traces or summaries are part of the capstone's evidence. Sources: PyTorch profiler documentation.</p></aside>
+</section>
+
+<section class="slide" id="compute-or-traffic" data-lo="LO2" data-label="Operator kinds" data-minutes="3" data-n="33" data-session="3">
+  <div class="kicker">Reading the operator table</div>
+  <h2>Sort operators into compute-heavy and traffic-heavy, then compare the totals</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Compute-heavy</h4><p class="small mb0">Convolutions and matrix multiplies, forward and backward: many operations per byte.</p></div>
+    <div class="card c-coral"><h4>Traffic-heavy</h4><p class="small mb0">Activations, pooling, normalisation, copies, additions and the optimiser's updates: a few operations per byte.</p></div>
+  </div>
+  <div class="callout note mt"><b>What remains is overhead.</b> Step time minus data minus both operator totals is the framework's and Python's own time.</div>
+  <aside class="notes"><p>This is a useful first split, not a law: a small convolution can be memory-bound. The profile report of the lab uses this split for its "compute" and "memory traffic" lines, as the course outcome asks.</p></aside>
+</section>
+
+<section class="slide" id="two-kinds-of-profiler" data-lo="LO2" data-label="Profilers" data-minutes="3" data-n="34" data-session="3">
+  <div class="kicker">Tools</div>
+  <h2>A framework profiler sees operators; a sampling profiler sees Python; a system profiler sees the hardware</h2>
+  <table class="t small">
+    <tr><th>Kind</th><th>Examples</th><th>Best for</th></tr>
+    <tr><td>Framework profiler</td><td>the framework's own profiler</td><td>Operator times, shapes, memory, traces</td></tr>
+    <tr><td>Sampling profiler</td><td>py-spy</td><td>Python functions, a running process, without changing code</td></tr>
+    <tr><td>System profiler</td><td>Linux perf</td><td>Hardware counters: cache misses, instructions per cycle</td></tr>
+  </table>
+  <aside class="notes"><p>py-spy is a low-overhead sampling profiler that runs on Linux, macOS and Windows; Linux perf uses the processor's hardware counters and works on Linux only. Tool names are examples. The lab's stretch item records the same steps with py-spy. Sources: py-spy repository; perf wiki.</p></aside>
+</section>
+
+<section class="slide" id="gap-is-information" data-lo="LO1 LO2" data-label="The gap" data-minutes="4" data-n="35" data-session="3">
+  <div class="kicker">Estimate against measurement</div>
+  <h2>A large gap between estimate and measurement is a finding, not an error</h2>
+  <ul class="bullets">
+    <li><b>Measured far above the estimate:</b> something the estimate left out binds; the profile says what.</li>
+    <li><b>Measured below the estimate:</b> the estimate double-counted, or the work was cached or skipped.</li>
+    <li>Write the gap down with its explanation: that sentence is what the profile report is for.</li>
+  </ul>
+  <aside class="notes"><p>The lab's profile report ends with two or three sentences explaining the gap; it is the graded part of Lab 1.3, together with the participant's own trace and log.</p></aside>
+</section>
+
+<section class="slide" id="check-binding" data-lo="LO1" data-label="Checkpoint" data-minutes="3" data-n="36" data-session="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>What binds this job?</h2>
+  <div class="quiz" data-type="single" data-lo="LO1" data-id="check-binding-q1">
+    <p class="lead">A job reads 1,000 sheets. Each sheet arrives over a link at 5 MB per second and is 1 MB. Each sheet costs 2 GFLOP on a target of 100 GFLOP/s. Which statement is right?</p>
+    <div class="opts">
+      <div class="opt" data-ok data-k="A">Data binds: about 200 s of transfer against 20 s of compute</div>
+      <div class="opt" data-why="Compares operations per sheet with bytes per sheet instead of comparing the two times" data-k="B">Machine binds: 2 GFLOP is far more than 1 MB</div>
+      <div class="opt" data-why="Adds a fixed cost that the job description does not contain" data-k="C">Algorithm binds: one call per sheet is too many calls</div>
+      <div class="opt" data-why="Divides the link rate the wrong way: 1 MB at 5 MB/s takes 0.2 s, not 5 s" data-k="D">Data binds: about 5,000 s of transfer</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Transfer 1,000 x 1 MB / 5 MB/s = 200 s; compute 1,000 x 2 GFLOP / 100 GFLOP/s = 20 s. The link sets the time.</div>
+  </div>
+  <aside class="notes"><p>Answer: the first option. Ask what would change the answer: a link ten times faster makes the two times equal; caching the sheets locally makes compute bind.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-1-3" data-auto="lab" data-lab="1.3" data-label="Lab 1.3" data-n="37" data-session="3">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 1.3 · 45 min</div><h2>Predict, then profile, a training step</h2><p class="lead small">From the entry's lab lines: fill an estimate sheet for three described workloads, estimate one training step of the box reader here, then profile it and split step time into data loading, compute and memory traffic.</p><a class="nb" href="../labs/D1_3.ipynb">D1_3.ipynb</a></div><ul class="checklist"><li>Estimate sheet for three described workloads (AI-off: first attempt) <span class="min">12 min</span></li><li>Estimate this machine's training step from operations and roofs <span class="min">6 min</span></li><li>Profile ten steps with labelled regions <span class="min">8 min</span></li><li>Split operator time into compute-bound and memory-bound <span class="min">9 min</span></li><li>Write the profile report and explain the gap <span class="min">10 min</span></li><li class="stretch">✱ Stretch: Record the same steps with a sampling profiler (py-spy) and compare what it sees with the framework's profiler</li></ul></div>
+  <aside class="notes"><p>Graded lab. Task 1 is AI-off: twelve minutes, assistants closed, then compare with the solution. The graded evidence is the participant's own artifacts/lab1_3_profile_report.json (estimate sheet, profile split, the gap explained) and the summary of the trace; the trainer asks each participant to explain one line of their own split. A run log that records a fallback earns no mark for that step. Expect data loading to dominate the step with the supplied loader: it decodes and resizes every box in Python. Do not fix it today: Lab 2.4 does. On Colab the profiler adds the GPU activity only if the model is moved to the GPU; the lab runs on the processor on purpose.</p></aside>
+</section>
+
+<!-- ======================= SESSION 4 ======================= -->
+<section class="slide section" id="s4" data-auto="section" data-session="4" data-label="Session 4" data-minutes="1" data-n="38">
+  <div class="kicker">Session 4</div>
+  <h1>Tensors, operators and automatic differentiation</h1>
+  <ul class="bullets outcomes"><li>Read a tensor's shape, strides and storage and tell a view from a copy</li><li>Count the operations of a backward pass against its forward pass</li><li>Measure what automatic differentiation keeps for the backward pass</li></ul>
+  <div class="sess-no">04</div>
+</section>
+
+<section class="slide" id="tensor-storage-strides" data-lo="LO2" data-label="Tensors" data-minutes="3" data-n="39" data-session="4">
+  <div class="kicker">What a tensor is</div>
+  <h2>A tensor is a block of storage plus a shape and strides</h2>
+  <div class="cols cols-2">
+    <pre class="code s" data-file="python"><code class="language-python">a = torch.arange(<span class="hljs-number">6.0</span>).reshape(<span class="hljs-number">2</span>, <span class="hljs-number">3</span>)
+a.stride()          <span class="hljs-comment"># (3, 1)</span>
+b = a.t()           <span class="hljs-comment"># a view: same storage</span>
+b.stride()          <span class="hljs-comment"># (1, 3)</span>
+b.is_contiguous()   <span class="hljs-comment"># False</span>
+c = b.contiguous()  <span class="hljs-comment"># a copy, in the new order</span></code></pre>
+    <ul class="bullets small">
+      <li>A view changes shape and strides, never the data.</li>
+      <li>Many kernels want contiguous memory and copy first.</li>
+      <li>A copy costs traffic; a view costs nothing.</li>
+    </ul>
+  </div>
+  <aside class="notes"><p>Run the six lines live. The lab's first task asks the same question of four tensors, including a slice and a reshape.</p></aside>
+</section>
+
+<section class="slide" id="slice-keeps-storage" data-lo="LO2 LO3" data-label="Slices" data-minutes="3" data-n="40" data-session="4">
+  <div class="kicker">A memory trap</div>
+  <h2>A small slice of a large tensor keeps the whole storage alive</h2>
+  <ul class="bullets">
+    <li><code>big[:64]</code> is a view: while it lives, all of <code>big</code> stays in memory.</li>
+    <li>Saving that slice, or keeping it in a list of results, keeps the whole block.</li>
+    <li><code>.clone()</code> makes a small tensor of its own.</li>
+  </ul>
+  <div class="callout warn mt"><b>Seen in this course's own labs.</b> A memory count jumped by the size of the whole training split until the input slice was cloned.</div>
+  <aside class="notes"><p>This happened while the course's Lab 1.4 was written: the bytes autograd saved looked like a constant of about 4 MiB plus a part that grew with the batch. The constant was the whole training split, kept alive by a sliced input. The lab now clones its inputs and says why.</p></aside>
+</section>
+
+<section class="slide" id="operators-dispatch" data-lo="LO2" data-label="Operators" data-minutes="4" data-n="41" data-session="4">
+  <div class="kicker">From a call to a kernel</div>
+  <h2>Every operator call passes through the framework before any arithmetic starts</h2>
+  <div class="flow">
+    <div class="step c-navy"><b>Python</b>your line: <code>F.relu(x)</code></div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Dispatch</b>pick the kernel for this device, format and shape; record for autograd</div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Allocate</b>memory for the output</div>
+    <div class="arrow">→</div>
+    <div class="step c-coral"><b>Kernel</b>the arithmetic itself</div>
+  </div>
+  <div class="callout note mt"><b>A fixed cost per call.</b> Microseconds each; it matters when the kernel itself is small. Day 2 measures it.</div>
+  <aside class="notes"><p>This is the "per-call cost" of the estimate sheet. In eager execution every line pays it; graph capture and compilation (Day 2, Session 1) remove part of it.</p></aside>
+</section>
+
+<section class="slide" id="graph-autograd-records" data-lo="LO2" data-label="The graph" data-minutes="4" data-n="42" data-session="4">
+  <div class="kicker">Automatic differentiation</div>
+  <h2>The forward pass records a graph; the backward pass walks it in reverse</h2>
+  <div class="cols cols-2">
+    <pre class="code s" data-file="python · a parallel example"><code class="language-python">w = torch.randn(<span class="hljs-number">3</span>, requires_grad=<span class="hljs-literal">True</span>)
+y = (w * <span class="hljs-number">2</span>).<span class="hljs-built_in">sum</span>()
+y.grad_fn                 <span class="hljs-comment"># SumBackward0</span>
+y.grad_fn.next_functions  <span class="hljs-comment"># ((MulBackward0, 0),)</span>
+y.backward()
+w.grad                    <span class="hljs-comment"># tensor([2., 2., 2.])</span></code></pre>
+    <ul class="bullets small">
+      <li>Each result knows the function that made it.</li>
+      <li>Leaves that need gradients end in <code>AccumulateGrad</code>.</li>
+      <li>The graph is rebuilt on every forward pass in eager mode.</li>
+    </ul>
+  </div>
+  <aside class="notes"><p>The lab walks the graph of the box reader's loss and counts the nodes; one AccumulateGrad per parameter tensor.</p></aside>
+</section>
+
+<section class="slide" id="backward-twice-forward" data-lo="LO2" data-label="Backward cost" data-minutes="3" data-n="43" data-session="4">
+  <div class="kicker">The cost of learning</div>
+  <h2>A backward pass costs about twice the forward pass, so a training step costs about three</h2>
+  <div class="cols cols-2">
+    <div class="card c-navy"><h4>A linear layer, 512 to 256, batch 64</h4><p class="small mb0">Forward: 2 x 64 x 512 x 256 = 16.8 MFLOP. Backward: one product of that size for the input's gradient, one for the weights' gradient: 33.6 MFLOP.</p></div>
+    <div class="stack">
+      <div class="stat center"><div class="big">≈ 3 x</div><div class="lbl">forward operations per training step</div></div>
+    </div>
+  </div>
+  <aside class="notes"><p>The first layer of a network is the exception: no gradient is needed for the raw input, so its backward costs about the same as its forward. The lab counts both passes per layer with the framework's counter and finds that exception itself.</p></aside>
+</section>
+
+<section class="slide" id="what-autograd-saves" data-lo="LO3" data-label="Saved tensors" data-minutes="4" data-n="44" data-session="4">
+  <div class="kicker">Memory between the passes</div>
+  <h2>Autograd keeps what each operator needs for its gradient until the backward pass uses it</h2>
+  <ul class="bullets">
+    <li>A multiply keeps both inputs; a ReLU keeps its output; a max-pool keeps where each maximum came from.</li>
+    <li>These saved activations grow with the batch: twice the batch, twice the memory.</li>
+    <li><code>torch.autograd.graph.saved_tensors_hooks</code> lets you see, or move, every saved tensor.</li>
+  </ul>
+  <div class="callout tip mt"><b>The largest term of training memory.</b> Day 2 budgets it, then cuts it with mixed precision and checkpointing.</div>
+  <aside class="notes"><p>The pack and unpack hooks of saved_tensors_hooks are the documented way to inspect or offload saved tensors; the autograd notes show an example that sends large tensors to disk. One trap the docs mention: a pack hook that keeps the live input can create a reference cycle. Sources: PyTorch autograd mechanics notes.</p></aside>
+</section>
+
+<section class="slide" id="chain-rule-one-op" data-lo="LO2" data-label="One backward" data-minutes="3" data-n="45" data-session="4">
+  <div class="kicker">Writing a backward by hand</div>
+  <h2>Each operator's backward turns the gradient of its output into gradients of its inputs</h2>
+  <div class="cols cols-2">
+    <div class="card c-navy"><h4>Element-wise product y = a · b</h4><p class="small mb0">Given g = dL/dy: dL/da = g · b and dL/db = g · a. Both inputs must be saved: that is why a multiply keeps them.</p></div>
+    <pre class="code s" data-file="python · check it against autograd"><code class="language-python">a = torch.randn(<span class="hljs-number">5</span>, requires_grad=<span class="hljs-literal">True</span>)
+b = torch.randn(<span class="hljs-number">5</span>, requires_grad=<span class="hljs-literal">True</span>)
+g = torch.randn(<span class="hljs-number">5</span>)
+(a * b).backward(g)
+torch.allclose(a.grad, g * b)   <span class="hljs-comment"># True</span></code></pre>
+  </div>
+  <aside class="notes"><p>The lab does the same for a linear layer: three gradients (input, weights, bias), checked against autograd. Do not derive the linear case here. The pre-work module M1 builds a tiny tensor with gradients from scratch, in the spirit of TinyTorch.</p></aside>
+</section>
+
+<section class="slide" id="from-scratch" data-lo="LO2" data-label="Self-study" data-minutes="2" data-n="46" data-session="4">
+  <div class="kicker">Guided self-study</div>
+  <h2>Building a framework piece by piece is the fastest way to stop treating it as magic</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>The Academy's auto-graded modules</h4><p class="small mb0">M1 before Day 1: a tensor with gradients. M2 after Day 2: memory and roofline calculators. M3 after Day 3: integer arithmetic and percentiles. Each ends with a grader that tests properties.</p></div>
+    <div class="card c-cyan"><h4>TinyTorch</h4><p class="small mb0">An open set of build-it-yourself modules that accompanies the Machine Learning Systems book, from tensors to serving.</p></div>
+  </div>
+  <aside class="notes"><p>The three modules are in labs/selfstudy/ and count towards the graded share. TinyTorch is optional further study: its site describes 20 modules and a classroom release planned for spring 2027, so treat it as a preview. Its material is under a non-commercial licence: link to it, do not copy it. Sources: TinyTorch site.</p></aside>
+</section>
+
+<section class="slide" id="check-autograd" data-lo="LO2 LO3" data-label="Checkpoint" data-minutes="3" data-n="47" data-session="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>What happens to the training step?</h2>
+  <div class="quiz" data-type="single" data-lo="LO3" data-id="check-autograd-q1">
+    <p class="lead">You double the batch of a convolutional network and change nothing else. What happens to the memory autograd saves for the backward pass, and to the operations per training step?</p>
+    <div class="opts">
+      <div class="opt" data-why="Treats saved memory as a property of the weights; the saved activations belong to the items in the batch" data-k="A">Saved memory stays the same; operations double</div>
+      <div class="opt" data-why="Assumes the backward pass is skipped for larger batches; every item still needs both passes" data-k="B">Saved memory doubles; operations stay the same</div>
+      <div class="opt" data-ok data-k="C">Both roughly double</div>
+      <div class="opt" data-why="Squares the batch: activation memory and operations grow linearly with it, not with its square" data-k="D">Both roughly quadruple</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Saved activations and operations are both per item; the weights, their gradients and the optimiser state do not grow.</div>
+  </div>
+  <aside class="notes"><p>Answer: both roughly double. The weights, gradients and optimiser state stay fixed, which is why the memory budget of Day 2 has a fixed part and a part per item.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-1-4" data-auto="lab" data-lab="1.4" data-label="Lab 1.4" data-n="48" data-session="4">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 1.4 · 40 min</div><h2>Inside one training step</h2><p class="lead small">Addition to the entry's lab lines. Walk the graph of one loss, count forward and backward operations per layer, list what autograd saves for the backward pass, and write the backward of a linear layer.</p><a class="nb" href="../labs/D1_4.ipynb">D1_4.ipynb</a></div><ul class="checklist"><li>Views, strides and copies <span class="min">6 min</span></li><li>Walk the graph of one loss <span class="min">7 min</span></li><li>Forward and backward operations per layer <span class="min">8 min</span></li><li>What autograd saves, layer by layer <span class="min">9 min</span></li><li>Write the backward of a linear layer and check it <span class="min">10 min</span></li><li class="stretch">✱ Stretch: Check your linear backward against finite differences in double precision</li></ul></div>
+  <aside class="notes"><p>AI-tutor. Common failures: counting the saved bytes of the parameters (the hook sees the weights too; the lab excludes them); a sliced input that keeps the whole split alive (the lab clones its inputs). Debrief: backward over forward is about 2 over the model, and 1 for the first convolution; saved activations grow exactly with the batch.</p></aside>
+</section>
+
+<section class="slide" id="wrap-up" data-label="Wrap-up" data-minutes="3" data-n="49" data-session="4">
+  <div class="kicker">Day 1 · what to keep</div>
+  <h2>Three things to keep from today</h2>
+  <div class="cols cols-3">
+    <div class="card c-teal"><h4>Fit, then bound</h4><p class="small mb0">Memory decides where a model can run; max(operations / peak, bytes / bandwidth) is the floor of its time.</p></div>
+    <div class="card c-cyan"><h4>Name the binder</h4><p class="small mb0">Data, algorithm or machine. Only a machine-bound job gets faster on a faster machine.</p></div>
+    <div class="card c-coral"><h4>Estimate, then measure</h4><p class="small mb0">The gap between the two is the finding. A labelled profile says where it is.</p></div>
+  </div>
+  <aside class="notes"><p>Ask two participants to read the gap sentence of their profile report aloud. Most will name the loader: say that Day 2 fixes it in its last session, after the memory budget.</p></aside>
+</section>
+
+<section class="slide dark" id="next" data-label="Next" data-minutes="2" data-n="50" data-session="4">
+  <div class="kicker">Before Day 2</div>
+  <h2>Tomorrow: overhead, memory and the input pipeline</h2>
+  <ul class="bullets">
+    <li>Finish any stretch item and the Day 1 practice questions (45 minutes of guided self-study).</li>
+    <li>Keep <code>labs/artifacts/lab1_3_profile_report.json</code> and your trace summary: they are graded.</li>
+    <li>Part A of the supervised estimation check opens Day 2: AI-off, roofline and the binding constraint.</li>
+  </ul>
+  <aside class="notes"><p>The supervised check is the entry's 15% item, without AI assistance, in two parts of 60 minutes outside the teaching day; its paper is not in the repository.</p></aside>
+</section>
+</div>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T22:25:38Z","version":"2027.1.0","commit":"6c5328c"},"course":{"id":"dev-inf-201","code":"DEV-INF-201","title":"Machine Learning Systems on One Machine","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-inf-201/","repo":"SDAIAAcademy/dev-inf-201","home":"../index.html"},"deck":{"id":"day1","kind":"day","day":1,"label":"Day 1","title":"Estimates first","prev":null,"next":"day2.html","md":"day1.md","alt":{}},"sessions":[{"n":1,"label":"Session 1","title":"Deployment paradigms from data centre to microcontroller","slide":"s1","outcomes":["Compare five deployment targets by memory, compute, bandwidth and power","Compute a model's weight and activation memory and check it fits a target","Bound the time per prediction from compute alone and compare it with a measurement"],"minutes":75,"lab":{"id":"1.1","title":"Place the box reader on five targets","minutes":40,"href":"../labs/D1_1.ipynb"}},{"n":2,"label":"Session 2","title":"Roofline model and arithmetic intensity","slide":"s2","outcomes":["Measure a machine's compute roof and bandwidth roof","Compute the arithmetic intensity of a kernel by hand","Predict a kernel's time from the roofline and check it"],"minutes":75,"lab":{"id":"1.2","title":"Measure your roofs and place three kernels","minutes":40,"href":"../labs/D1_2.ipynb"}},{"n":3,"label":"Session 3","title":"Finding the binding constraint first","slide":"s3","outcomes":["Name whether data, algorithm or machine binds a described workload","Profile a training step with labelled regions","Split step time into data loading, compute and memory traffic and explain the gap from the estimate"],"minutes":75,"lab":{"id":"1.3","title":"Predict, then profile, a training step","minutes":45,"href":"../labs/D1_3.ipynb"}},{"n":4,"label":"Session 4","title":"Tensors, operators and automatic differentiation","slide":"s4","outcomes":["Read a tensor's shape, strides and storage and tell a view from a copy","Count the operations of a backward pass against its forward pass","Measure what automatic differentiation keeps for the backward pass"],"minutes":75,"lab":{"id":"1.4","title":"Inside one training step","minutes":40,"href":"../labs/D1_4.ipynb"}}],"slides":[{"id":"title","n":1,"title":"Estimates first","kind":"title","session":0,"hash":"9dae3a9e","md":"#### [day1#title] Estimates first\n\n*SDAIA Academy · Machine Learning Systems on One Machine*\n\nDay 1: Five targets, two roofs, one training step predicted and then profiled\n\nAI Engineering Track · 4 teaching days + capstone day · 4 sessions · 4 labs · DEV-INF-201","notes":"Welcome the room. Two questions by show of hands: who has trained a network and then wondered why one step took as long as it did; who has had a model that worked in a notebook and did not fit where it had to run. This is a 200-level course: participants write Python with array libraries and have trained a small network (FND-PRG-101, FND-AIC-101); the memory hierarchy is assumed at the level of FND-PRG-105. The rhythm of every day: estimate first, then measure, then optimise.","minutes":2,"lo":[]},{"id":"four-days-one-model","n":2,"title":"Four days follow one small model from data to a served endpoint; the fifth defends it","kind":"content","session":0,"hash":"a3f8fe4e","md":"#### [day1#four-days-one-model] Four days follow one small model from data to a served endpoint; the fifth defends it\n\n*The course at a glance*\n\n- **Day 1 · Estimate.** Targets, the roofline, the binding constraint, what a training step is made of.\n- **Day 2 · Train.** Overhead and compilation, the memory budget, mixed precision, the input pipeline.\n- **Day 3 · Shrink.** Quantisation, pruning, distillation, faster kernels, a benchmark you can defend.\n- **Day 4 · Serve.** Queues, batching, a key-value cache, energy, a ship, restrict or hold decision.\n\n> **Capstone day.** One model taken to two targets, with a benchmark report and a ship, restrict or hold memo, defended in ten minutes.","notes":"One sentence per day. Tell the room that every lab saves a run log into labs/artifacts/ and that five of them are graded: 1.3, 2.3, 3.2, 3.3 and 4.2. The capstone re-uses the methods of every day on their own measurements.","minutes":2,"lo":[]},{"id":"ai-policy","n":3,"title":"Your first estimates are your own; then an assistant may tutor; the capstone is open","kind":"content","session":0,"hash":"d1327125","md":"#### [day1#ai-policy] Your first estimates are your own; then an assistant may tutor; the capstone is open\n\n*How this course uses AI*\n\n- **AI off.** The supervised estimation check, and your first attempt at every roofline and memory estimate (marked in the labs).\n- **AI tutor.** In the labs and the self-study modules an assistant may explain an error or an idea. It does not write your solution.\n- **AI full.** In the capstone any tool is allowed, and you defend every number live.","notes":"The policy is the catalog entry's, as written: AI-off for the supervised check and first attempts at memory and roofline estimates, AI-tutor in labs and self-study modules, AI-full in the capstone, defended live. The AI-off tasks today: Lab 1.2 task 3 and Lab 1.3 task 1.","minutes":1,"lo":[]},{"id":"the-survey-contractor","n":4,"title":"A field survey contractor reads handwritten digit boxes on scanned tally sheets","kind":"content","session":0,"hash":"1f7a3bee","md":"#### [day1#the-survey-contractor] A field survey contractor reads handwritten digit boxes on scanned tally sheets\n\n*One case all week*\n\nEnumerators write counts in boxes on paper. The sheets are scanned, and a small classifier, the box reader, reads every box.\n\n- **The box reader.** Three convolutions and a small head; it must run on the office laptop and on a single-board computer at the scanning station.\n- **The row-order model.** A small decoder-only transformer that re-orders a row of readings; served on Day 4.\n- **Public data.** The UCI handwritten digits that ship with scikit-learn stand in for the scanned boxes.","notes":"The company has no name on purpose, nor do its region, targets or people: roles only (the operations lead who owns the requirement sheet, the scanning-station technician; the participant is the ML systems engineer). Targets are coded LP-1, NB-1, SB-1, DC-1, MC-1 with round illustrative figures. Data: Alpaydin and Kaynak, Optical Recognition of Handwritten Digits, UCI Machine Learning Repository, CC BY 4.0; scikit-learn ships 1,797 boxes of 8 by 8 counts, which the labs upsample to the scanner's 32 by 32 crop. Nothing is downloaded and nothing of it is committed. The rows of the row-order model are synthetic. Problems are planted in the data and the code; do not list them.","minutes":2,"lo":[]},{"id":"setup-check","n":5,"title":"Clone, sync, run the first cell","kind":"content","session":0,"hash":"0eee6de8","md":"#### [day1#setup-check] Clone, sync, run the first cell\n\n*Lab environment*\n\n1. Colab: open Lab 1.1 from the course page; the first cell clones the repository and installs the serving packages.\n2. Laptop: clone, then `uv sync` in `labs/`. The first sync downloads the framework once.\n3. No model key and no model download: every model is trained by the labs in seconds to minutes.\n\n```bash\n# file: terminal (laptop option)\ngit clone https://github.com/SDAIAAcademy/dev-inf-201\ncd dev-inf-201/labs\nuv sync\nuv run jupyter lab\n```","notes":"Everyone runs the first cell of Lab 1.1 now: it prints the machine (system, architecture, logical processors, framework threads) and trains the reference box reader once, in about twenty seconds on a laptop; later labs load it from labs/artifacts/. Common failures: Windows paths that are too long (set UV_PROJECT_ENVIRONMENT to a short folder before uv sync); a proxy that blocks the package index (use Colab). The same four lines work in PowerShell, one per line. Set DINF_QUICK=1 for a smaller, faster run.","minutes":2,"lo":[]},{"id":"agenda","n":6,"title":"Estimates first","kind":"content","session":0,"hash":"1be48ac2","md":"#### [day1#agenda] Estimates first\n\n*Today*\n\n- **Session 1 · Deployment paradigms from data centre to microcontroller**: The same model meets five targets; memory, compute, bandwidth and power decide where it can run\n- **Session 2 · Roofline model and arithmetic intensity**: Two roofs, measured, and the arithmetic intensity that says which one a kernel hits\n- **Session 3 · Finding the binding constraint first**: Data, algorithm or machine: estimate first, then profile one step and explain the gap\n- **Session 4 · Tensors, operators and automatic differentiation**: What a framework builds when you call a layer, and what the backward pass costs and keeps","notes":"","minutes":1,"lo":[]},{"id":"s1","n":7,"title":"Deployment paradigms from data centre to microcontroller","kind":"section","session":1,"hash":"e3eba427","md":"#### [day1#s1] Deployment paradigms from data centre to microcontroller\n\n*Session 1*\n\n- Compare five deployment targets by memory, compute, bandwidth and power\n- Compute a model's weight and activation memory and check it fits a target\n- Bound the time per prediction from compute alone and compare it with a measurement","notes":"","minutes":1,"lo":["LO1"]},{"id":"one-model-many-homes","n":8,"title":"The same model can live in a data centre, a laptop or a sensor, and each home changes the question","kind":"content","session":1,"hash":"96a23798","md":"#### [day1#one-model-many-homes] The same model can live in a data centre, a laptop or a sensor, and each home changes the question\n\n*Deployment paradigms*\n\n1. **Cloud** Shared accelerators; pay per hour; the network sits between user and model\n2. **Edge** A laptop or a single-board computer next to the work; no network needed\n3. **Tiny** A microcontroller in a device; kilobytes of memory, milliwatts of power\n\n- Moving right gives privacy, no network wait and low cost per prediction.\n- Moving right takes away memory, compute and the freedom to update.","notes":"Ask the room where the box reader should run. The answer is \"both\": the office reads archives in bulk on a laptop, and the scanning station reads boxes as they arrive, with no reliable network. That is why the capstone has two targets.","minutes":3,"lo":["LO1"]},{"id":"five-targets","n":9,"title":"Five classes of target span six orders of magnitude in compute and memory","kind":"content","session":1,"hash":"a5992a1b","md":"#### [day1#five-targets] Five classes of target span six orders of magnitude in compute and memory\n\n*Orders of magnitude*\n\n| Target | GFLOP/s | GB/s | Memory | Watts |\n| --- | --- | --- | --- | --- |\n| **DC-1** Data-centre accelerator | 60,000 | 2,000 | 40 GB | 400 |\n| **NB-1** Free notebook GPU | 8,000 | 300 | 15 GB | 70 |\n| **LP-1** Laptop CPU | 400 | 50 | 4 GB | 30 |\n| **SB-1** Single-board computer | 30 | 4 | 1 GB | 6 |\n| **MC-1** Microcontroller | 0.2 | 0.2 | 256 KB | 0.1 |\n\nPeak compute, memory bandwidth, memory for the model and power. Round, illustrative figures for a class of device; not the figures of any product. The labs use this sheet.","notes":"These are the course's own round figures, chosen to show the spread, and the lab uses them as given data. Real devices in each class vary by a factor of several; Lab 1.2 replaces the LP-1 line with roofs measured on each participant's own machine. The free notebook GPU is not guaranteed: Colab's FAQ says free resources and their limits vary over time. Sources: Colab FAQ.","minutes":4,"lo":["LO1"]},{"id":"fit-before-speed","n":10,"title":"Ask whether it fits before asking how fast it runs","kind":"content","session":1,"hash":"0239f471","md":"#### [day1#fit-before-speed] Ask whether it fits before asking how fast it runs\n\n*The first question*\n\n- **Weights.** Parameters x bytes per number. Read once per batch.\n- **Activations.** At inference, only the layer running now: its input and its output.\n- **The runtime.** The framework itself, buffers, the operating system: often larger than a small model.\n\n- **A parallel example.** A detector with 5 million parameters in float32 holds 20 MB of weights. Its largest layer at batch 1 reads a 2 MB input and writes a 2 MB output. It fits a 1 GB board easily, and no microcontroller with 512 KB.","notes":"The example is a different model on purpose: participants work the box reader's own numbers in the lab. Stress the third card: on a single-board computer the framework's own memory can dwarf a one-megabyte model, which is one reason device runtimes exist (DEV-INF-303 goes there).","minutes":3,"lo":["LO1"]},{"id":"bytes-per-number","n":11,"title":"Halving the bytes per number halves the weights, and often the time to move them","kind":"content","session":1,"hash":"9c6703b7","md":"#### [day1#bytes-per-number] Halving the bytes per number halves the weights, and often the time to move them\n\n*Number formats*\n\n| Item | Value |\n| --- | --- |\n| float32 | 4 bytes |\n| float16, bfloat16 | 2 bytes |\n| int8 | 1 byte |\n| int4 | half a byte |\n\n> **Smaller is not automatically faster.** A format is fast only where the target has a kernel for it: Day 3 measures this.","notes":"Keep this to the arithmetic. Formats and what they do to accuracy are Day 3, Session 1.","minutes":2,"lo":["LO1"]},{"id":"lower-bound","n":12,"title":"No target finishes faster than its compute or its memory allows","kind":"content","session":1,"hash":"4f5f6635","md":"#### [day1#lower-bound] No target finishes faster than its compute or its memory allows\n\n*The first estimate*\n\n**t ≥ max( W / P , Q / B )** W operations, P peak compute; Q bytes moved, B bandwidth\n\nAt batch 1 every weight is read for one prediction, so Q is at least the weights.\n\n- **The parallel detector on SB-1.** 2 GFLOP per image / 30 GFLOP/s = 67 ms. 20 MB of weights / 4 GB/s = 5 ms. The bound is 67 ms, set by compute: about 15 images a second at the very best.\n\n> **A floor, not a forecast.** Real code adds fixed costs the bound leaves out.","notes":"Write the formula on the board. The bound is the roofline of the next session in its simplest form. Ask what would make the memory term win for the detector (a larger model with fewer operations per weight, or a slower memory). In the lab participants compute the bound for all five targets, then measure their laptop and find a ratio far above 1 at batch 1.","minutes":4,"lo":["LO1"]},{"id":"what-limits-each","n":13,"title":"Each home has a limit that the table does not show","kind":"content","session":1,"hash":"ece3365d","md":"#### [day1#what-limits-each] Each home has a limit that the table does not show\n\n*Beyond the numbers*\n\n- **Data centre, notebook GPU.** Cost per hour, a queue for the accelerator, a network between the user and the model; free notebook GPUs come and go.\n- **Laptop, single-board computer.** Shared with everything else running, heat that throttles the clock, no accelerator or a small one.\n- **Microcontroller.** No operating system to speak of, kilobytes of memory, integer arithmetic, an update means reflashing.","notes":"The shared laptop matters this week: other programs on the machine change every timing. That is why every lab's run log records the machine and why Day 3 teaches benchmark hygiene. Pointers: DEV-INF-303 (edge and on-device), DEV-INF-304 (microcontrollers), DEV-INF-302 (accelerators and capacity).","minutes":3,"lo":["LO1"]},{"id":"hierarchy-recap","n":14,"title":"Every byte a kernel uses comes from somewhere slower than the arithmetic unit","kind":"content","session":1,"hash":"efaa308f","md":"#### [day1#hierarchy-recap] Every byte a kernel uses comes from somewhere slower than the arithmetic unit\n\n*Recap from FND-PRG-105*\n\n1. **Registers** Used at the speed of arithmetic\n2. **Caches** Kilobytes to megabytes; fast if the data is reused soon\n3. **Main memory** Gigabytes; the bandwidth roof of this week\n4. **Storage, network** Where data loading waits","notes":"One recap slide: the memory hierarchy is a prerequisite (FND-PRG-105, \"Inside one machine\"). Anyone who missed it reads that course's first session before Session 2.","minutes":2,"lo":["LO1"]},{"id":"check-fit-first","n":15,"title":"Where can this model run at all?","kind":"quiz","session":1,"hash":"9e7c8cca","md":"#### [day1#check-fit-first] Where can this model run at all?\n\n*Checkpoint*\n\n**Question:** A keyword spotter has 300,000 parameters in float32. Its largest layer at batch 1 needs 0.5 MB for input and output together. Which targets of the sheet can hold it?\n\n- A. All five, since 300,000 is a small number\n- B. DC-1, NB-1, LP-1 and SB-1, but not MC-1\n- C. Only DC-1 and LP-1\n- D. Only DC-1 and NB-1, which have accelerators","notes":"Answer: DC-1, NB-1, LP-1 and SB-1. If many pick \"all five\", write 300,000 x 4 bytes on the board. Then point out that 8-bit weights (0.3 MB) still do not fit 256 KB with the activations: a microcontroller needs a smaller model, not only a smaller format.","minutes":3,"lo":["LO1"]},{"id":"lab-1-1","n":16,"title":"Place the box reader on five targets","kind":"lab","session":1,"hash":"3611ac14","md":"#### [day1#lab-1-1] Place the box reader on five targets\n\nLab 1.1 · 40 min\n\nAddition to the entry's lab lines. Count the box reader's parameters and operations, check which of five coded targets can hold it, bound its time per box on each, then measure it on your laptop.\n\n[D1_1.ipynb](https://sdaiaacademy.github.io/dev-inf-201/labs/D1_1.ipynb)\n\n- [ ] Count parameters and bytes at three number formats (6 min)\n- [ ] Count the operations of one box with the framework's counter (7 min)\n- [ ] Check memory fit on the five targets (8 min)\n- [ ] Bound the time per box on each target (10 min)\n- [ ] Measure on this laptop and compare with the bound (9 min)\n- [ ] ✱ Stretch: Repeat the five-target table for the wide box reader and name the first target it no longer fits","notes":"AI-tutor. Watch for two things: weight bytes computed from the state dict size of the file on disk instead of parameters (close enough, but say why they differ), and the measured time at batch 1 compared with LP-1 instead of with the participant's own machine, which is measured in Lab 1.2. The ratio measured over bound is usually tens: the debrief is that a batch of one is dominated by fixed costs, which Day 2 measures. The first cell trains the reference box reader once (about twenty seconds on a laptop); if a laptop is slow, set DINF_QUICK=1.","minutes":null,"lo":[]},{"id":"s2","n":17,"title":"Roofline model and arithmetic intensity","kind":"section","session":2,"hash":"cfd08eee","md":"#### [day1#s2] Roofline model and arithmetic intensity\n\n*Session 2*\n\n- Measure a machine's compute roof and bandwidth roof\n- Compute the arithmetic intensity of a kernel by hand\n- Predict a kernel's time from the roofline and check it","notes":"","minutes":1,"lo":["LO1"]},{"id":"two-roofs","n":18,"title":"Attainable speed is the lower of two roofs: compute, or bandwidth times intensity","kind":"content","session":2,"hash":"b608280e","md":"#### [day1#two-roofs] Attainable speed is the lower of two roofs: compute, or bandwidth times intensity\n\n*The roofline model*\n\n**attainable = min( P , B x I )** P peak operations per second · B bytes per second · I operations per byte\n\n- **Arithmetic intensity** I is a property of the kernel and its data reuse, not of the machine.\n- Below the ridge point P / B, a kernel waits for memory; above it, for arithmetic.\n- The model ignores everything else on purpose: that is why it is quick to use.","notes":"The roofline model is due to Williams, Waterman and Patterson (Communications of the ACM, 2009). Draw the two roofs on the board: a slanted line (bandwidth) meeting a flat line (peak) at the ridge point. MLSys·im, the analytical modelling tool from the open Machine Learning Systems book, sets step time by the larger of compute time and memory-transfer time, the same idea. Sources: MLSys·im documentation.","minutes":5,"lo":["LO1"]},{"id":"intensity-by-hand","n":19,"title":"Count the operations, count the bytes at the least, divide","kind":"content","session":2,"hash":"d25bf816","md":"#### [day1#intensity-by-hand] Count the operations, count the bytes at the least, divide\n\n*A worked example*\n\n| Dot product of two float32 vectors, length n |  |\n| --- | --- |\n| Operations: one multiply and one add per element | 2n |\n| Bytes read: two vectors of 4 bytes | 8n |\n| Bytes written: one number | 4 |\n| Intensity | 0.25 |\n\n- **Rules for the count.** Every input read once, every output written once: the least traffic the algorithm allows. A real kernel can only move more.\n\n> **Bytes, not elements.** Halving the format doubles the intensity of the same kernel.","notes":"Work it on the board with the room. The lab asks for three other kernels (a vector add, a matrix-vector and a matrix-matrix product) AI-off, so do not do those here. If someone asks about caches: the minimum traffic assumes perfect reuse; Day 3 shows tiling getting close to it.","minutes":4,"lo":["LO1"]},{"id":"ridge-point","n":20,"title":"The ridge point says how many operations per byte a kernel needs to keep the machine busy","kind":"content","session":2,"hash":"16e26960","md":"#### [day1#ridge-point] The ridge point says how many operations per byte a kernel needs to keep the machine busy\n\n*One number per machine*\n\n- **8** LP-1: 400 / 50 FLOP per byte\n- **27** NB-1: 8,000 / 300 FLOP per byte\n- **30** DC-1: 60,000 / 2,000 FLOP per byte\n\nAccelerators raise compute faster than bandwidth, so the same kernel can be compute-bound on a laptop and memory-bound on a GPU.","notes":"Computed from the target sheet. Ask: a kernel with intensity 10 is bound by what on LP-1, and by what on NB-1? Compute on LP-1 (10 is above 8), memory on NB-1 (10 is below 27).","minutes":3,"lo":["LO1"]},{"id":"roofline-picture","n":21,"title":"Distance below the roof is what an optimisation can still win","kind":"content","session":2,"hash":"edb36cb2","md":"#### [day1#roofline-picture] Distance below the roof is what an optimisation can still win\n\n*Reading a roofline*\n\nFigure: An illustrative machine, not a measurement. Lab 1.2 draws yours.","notes":"The small convolution sits well below the slanted roof: it is memory-bound and still far from the roof, which usually means poor reuse or overhead. The large multiply sits close to the flat roof: little left to win. Participants draw their own roofline in Lab 1.2 from measured roofs.","minutes":4,"lo":["LO1"]},{"id":"measured-roofs","n":22,"title":"Measure your roofs: a datasheet peak is a promise under ideal conditions","kind":"content","session":2,"hash":"d5e86541","md":"#### [day1#measured-roofs] Measure your roofs: a datasheet peak is a promise under ideal conditions\n\n*Stated against measured*\n\n- **Bandwidth roof.** Copy an array much larger than the caches; count bytes read and written; take the median of several runs.\n- **Compute roof.** A large matrix multiply in the vendor library; 2n³ operations; the median again.\n\n> **On a shared machine both roofs move.** Record what else was running, and measure again before you compare.","notes":"In the lab participants write both measurements. Expect measured roofs well below any datasheet figure on a laptop under load; the class laptops will disagree with each other by a factor of two or more, which is the point.","minutes":4,"lo":["LO1"]},{"id":"reuse-changes-bytes","n":23,"title":"Reuse in the cache raises the intensity a kernel actually achieves","kind":"content","session":2,"hash":"cdfbda1b","md":"#### [day1#reuse-changes-bytes] Reuse in the cache raises the intensity a kernel actually achieves\n\n*The same work, different bytes*\n\n- A matrix product reads each input n times in the textbook loop order, or close to once with blocking.\n- Larger batches reuse each weight for more items: intensity grows with the batch.\n- Fusing two element-wise operations reads and writes the data once instead of twice.\n\n> **Optimising is often raising intensity.** Day 2 fuses, Day 3 tiles, Day 4 batches.","notes":"This slide links the roofline to the rest of the week. The batch point matters most for inference: at batch 1 a layer reads all its weights for one item, so a model with few operations per weight is memory-bound however fast the processor is.","minutes":4,"lo":["LO1"]},{"id":"whole-model-roofline","n":24,"title":"A model is a sequence of kernels; estimate each, then add the times","kind":"content","session":2,"hash":"db2c8790","md":"#### [day1#whole-model-roofline] A model is a sequence of kernels; estimate each, then add the times\n\n*From kernels to a model*\n\n| Layer, with its work | Compute, ms | Memory, ms |\n| --- | --- | --- |\n| Early convolutions\u003cbr>1.2 GFLOP, 60 MB | 40 | 15 |\n| Late convolutions\u003cbr>0.7 GFLOP, 12 MB | 23 | 3 |\n| Head\u003cbr>0.1 GFLOP, 16 MB of weights | 3 | 4 |\n\nThe parallel detector on SB-1 (30 GFLOP/s, 4 GB/s). Each layer takes the larger of its two times: 40 + 23 + 4 = 67 ms. The head is memory-bound even though the model as a whole is not.","notes":"Illustrative numbers for the parallel detector, made to add up (2 GFLOP, 88 MB). A whole-model estimate that uses only totals can hide a memory-bound layer. Tools: MLSys·im does this per model for many hardware classes; a roofline spreadsheet does it by hand. Both are analytical estimates, not measurements, as MLSys·im's documentation says.","minutes":3,"lo":["LO1"]},{"id":"roofline-leaves-out","n":25,"title":"The roofline leaves out everything that is not arithmetic or memory traffic","kind":"content","session":2,"hash":"b3d897cc","md":"#### [day1#roofline-leaves-out] The roofline leaves out everything that is not arithmetic or memory traffic\n\n*Honest limits*\n\n- **Fixed costs.** Each framework call, each kernel launch, each Python line: dominant for small work.\n- **Waiting for data.** Disks, networks and decoding feed the model; the roofline starts once the data is in memory.\n- **Imbalance.** Threads idle at a barrier, a single slow layer, a queue in front of a server.\n\n> **So estimate first, then measure.** The gap between them names what the model left out.","notes":"This sets up Session 3: the three places time goes (data, algorithm, machine) and the profile that splits a real step.","minutes":4,"lo":["LO1","LO2"]},{"id":"check-roofline","n":26,"title":"What limits this kernel?","kind":"quiz","session":2,"hash":"da7cfc19","md":"#### [day1#check-roofline] What limits this kernel?\n\n*Checkpoint*\n\n**Question:** A kernel does 6 operations per byte it moves. On a machine of 300 GFLOP/s and 25 GB/s, which roof limits it, and what speed can it reach at most?\n\n- A. Compute; 300 GFLOP/s\n- B. Memory; about 4 GFLOP/s\n- C. Neither; 12 GFLOP/s at the ridge point\n- D. Memory; 150 GFLOP/s","notes":"Answer: memory, 150 GFLOP/s. If the room splits between the first two options, draw the two roofs again and put the point at intensity 6.","minutes":3,"lo":["LO1"]},{"id":"lab-1-2","n":27,"title":"Measure your roofs and place three kernels","kind":"lab","session":2,"hash":"91765528","md":"#### [day1#lab-1-2] Measure your roofs and place three kernels\n\nLab 1.2 · 40 min\n\nAddition to the entry's lab lines. Measure this machine's bandwidth and compute roofs, work out the arithmetic intensity of three kernels by hand, predict their times and place them on your roofline.\n\n[D1_2.ipynb](https://sdaiaacademy.github.io/dev-inf-201/labs/D1_2.ipynb)\n\n- [ ] Measure the bandwidth roof (7 min)\n- [ ] Measure the compute roof (7 min)\n- [ ] Arithmetic intensity of three kernels by hand (AI-off: first attempt) (8 min)\n- [ ] Predict, then time, each kernel (10 min)\n- [ ] Plot your roofline with the three points (8 min)\n- [ ] ✱ Stretch: Find the vector length at which the copy falls out of the cache and the bandwidth drops","notes":"Task 3 is AI-off: ask participants to close assistants for those eight minutes, then compare with the solution notebook. Watch for bytes counted in elements, and for the copy's bandwidth counted once instead of twice (read and write). Everyone's roofs will differ: ask two neighbours to compare their ridge points. Debrief after the lab: the vector add lands on the slanted roof, the matrix-matrix product near the flat roof, the matrix-vector product in between and memory-bound.","minutes":null,"lo":[]},{"id":"s3","n":28,"title":"Finding the binding constraint first","kind":"section","session":3,"hash":"e248762e","md":"#### [day1#s3] Finding the binding constraint first\n\n*Session 3*\n\n- Name whether data, algorithm or machine binds a described workload\n- Profile a training step with labelled regions\n- Split step time into data loading, compute and memory traffic and explain the gap from the estimate","notes":"","minutes":1,"lo":["LO1","LO2"]},{"id":"three-binders","n":29,"title":"Data, algorithm or machine: one of them sets the time, and fixing the others wins nothing","kind":"content","session":3,"hash":"1305afba","md":"#### [day1#three-binders] Data, algorithm or machine: one of them sets the time, and fixing the others wins nothing\n\n*Find the binding constraint first*\n\n- **Data.** The input cannot arrive faster: storage, network, decoding, augmentation.\n- **Algorithm.** The work chosen, or the way it is cut into calls, sets the time: redundant work, a batch of one, many tiny calls.\n- **Machine.** The work is fed and efficient; a roof of the hardware sets the time. Say which roof: compute or memory.\n\n> **The classic mistake.** Buying a faster accelerator for a job that waits on its input.","notes":"These are the three axes this course uses for the binding constraint. A machine-bound job is the only one a faster machine helps. Ask for an example of each from the room's own work.","minutes":4,"lo":["LO1","LO2"]},{"id":"estimate-sheet","n":30,"title":"Estimate the time of every resource, take the largest, name it","kind":"content","session":3,"hash":"b7681456","md":"#### [day1#estimate-sheet] Estimate the time of every resource, take the largest, name it\n\n*A first-order estimate*\n\n1. **Data** items x bytes in / input rate\n2. **Compute** items x operations / peak\n3. **Memory** items x bytes moved / bandwidth\n4. **Calls** calls x fixed cost per call\n\nA first-order estimate within a factor of two is useful: it tells you where to look, and whether a result is plausible.","notes":"Taking the largest assumes the resources overlap perfectly; adding them assumes none overlap. The truth is in between, and a factor of two covers it. The lab's estimate sheet has three workloads with a different binding constraint each; it is AI-off for the first attempt, and the reference is in the solution notebook.","minutes":4,"lo":["LO1"]},{"id":"parallel-estimate","n":31,"title":"Thumbnails of 30,000 scanned sheets on LP-1 wait for the disk, not the processor","kind":"content","session":3,"hash":"f17558c2","md":"#### [day1#parallel-estimate] Thumbnails of 30,000 scanned sheets on LP-1 wait for the disk, not the processor\n\n*A worked example*\n\n| Resource | Working | Seconds |\n| --- | --- | --- |\n| Data | 30,000 x 2 MB / 150 MB/s | 400 |\n| Compute | 30,000 x 0.5 GFLOP / 400 GFLOP/s | 38 |\n| Memory | 30,000 x 40 MB / 50 GB/s | 24 |\n| Calls | 30,000 x 1 ms | 30 |\n\nEstimate: about 400 s, bound by data. A faster processor changes nothing; a faster disk, or reading each sheet at lower resolution, does.","notes":"A parallel workload of the same contractor, not one of the lab's three. Ask what the estimate becomes if the sheets are cached in memory first (compute, about 38 s, plus calls if they do not overlap).","minutes":4,"lo":["LO1"]},{"id":"profile-with-labels","n":32,"title":"Label the regions of a step, then let the profiler fill them in","kind":"content","session":3,"hash":"92cd5e19","md":"#### [day1#profile-with-labels] Label the regions of a step, then let the profiler fill them in\n\n*Measure where time goes*\n\n```python\n# file: python · a parallel example: one evaluation step\nfrom torch.profiler import profile, record_function, ProfilerActivity\n\nwith profile(activities=[ProfilerActivity.CPU]) as prof:\n    for _ in range(10):\n        with record_function(\"load\"):\n            x, y = next(batches)\n        with record_function(\"predict\"):\n            out = net(x)\n        with record_function(\"score\"):\n            hits += (out.argmax(1) == y).sum()\nprint(prof.key_averages().table(sort_by=\"self_cpu_time_total\", row_limit=8))\nprof.export_chrome_trace(\"trace.json\")\n```","notes":"The example is an evaluation step, so the training step of the lab stays the participants' to write. Warm up before the profiler starts: the first calls pay one-off costs. The profiler's schedule (wait, warm-up, active) does the same for long runs. The Chrome trace opens in a trace viewer. It is a large file, and the framework writes the file's full path into it: commit the summary, or a trace exported with mlsys_lab.export_trace, which keeps only the file name. Committed traces or summaries are part of the capstone's evidence. Sources: PyTorch profiler documentation.","minutes":4,"lo":["LO2"]},{"id":"compute-or-traffic","n":33,"title":"Sort operators into compute-heavy and traffic-heavy, then compare the totals","kind":"content","session":3,"hash":"219275c0","md":"#### [day1#compute-or-traffic] Sort operators into compute-heavy and traffic-heavy, then compare the totals\n\n*Reading the operator table*\n\n- **Compute-heavy.** Convolutions and matrix multiplies, forward and backward: many operations per byte.\n- **Traffic-heavy.** Activations, pooling, normalisation, copies, additions and the optimiser's updates: a few operations per byte.\n\n> **What remains is overhead.** Step time minus data minus both operator totals is the framework's and Python's own time.","notes":"This is a useful first split, not a law: a small convolution can be memory-bound. The profile report of the lab uses this split for its \"compute\" and \"memory traffic\" lines, as the course outcome asks.","minutes":3,"lo":["LO2"]},{"id":"two-kinds-of-profiler","n":34,"title":"A framework profiler sees operators; a sampling profiler sees Python; a system profiler sees the hardware","kind":"content","session":3,"hash":"2d41c996","md":"#### [day1#two-kinds-of-profiler] A framework profiler sees operators; a sampling profiler sees Python; a system profiler sees the hardware\n\n*Tools*\n\n| Kind | Examples | Best for |\n| --- | --- | --- |\n| Framework profiler | the framework's own profiler | Operator times, shapes, memory, traces |\n| Sampling profiler | py-spy | Python functions, a running process, without changing code |\n| System profiler | Linux perf | Hardware counters: cache misses, instructions per cycle |","notes":"py-spy is a low-overhead sampling profiler that runs on Linux, macOS and Windows; Linux perf uses the processor's hardware counters and works on Linux only. Tool names are examples. The lab's stretch item records the same steps with py-spy. Sources: py-spy repository; perf wiki.","minutes":3,"lo":["LO2"]},{"id":"gap-is-information","n":35,"title":"A large gap between estimate and measurement is a finding, not an error","kind":"content","session":3,"hash":"1403965f","md":"#### [day1#gap-is-information] A large gap between estimate and measurement is a finding, not an error\n\n*Estimate against measurement*\n\n- **Measured far above the estimate:** something the estimate left out binds; the profile says what.\n- **Measured below the estimate:** the estimate double-counted, or the work was cached or skipped.\n- Write the gap down with its explanation: that sentence is what the profile report is for.","notes":"The lab's profile report ends with two or three sentences explaining the gap; it is the graded part of Lab 1.3, together with the participant's own trace and log.","minutes":4,"lo":["LO1","LO2"]},{"id":"check-binding","n":36,"title":"What binds this job?","kind":"quiz","session":3,"hash":"f4de1863","md":"#### [day1#check-binding] What binds this job?\n\n*Checkpoint*\n\n**Question:** A job reads 1,000 sheets. Each sheet arrives over a link at 5 MB per second and is 1 MB. Each sheet costs 2 GFLOP on a target of 100 GFLOP/s. Which statement is right?\n\n- A. Data binds: about 200 s of transfer against 20 s of compute\n- B. Machine binds: 2 GFLOP is far more than 1 MB\n- C. Algorithm binds: one call per sheet is too many calls\n- D. Data binds: about 5,000 s of transfer","notes":"Answer: the first option. Ask what would change the answer: a link ten times faster makes the two times equal; caching the sheets locally makes compute bind.","minutes":3,"lo":["LO1"]},{"id":"lab-1-3","n":37,"title":"Predict, then profile, a training step","kind":"lab","session":3,"hash":"498b38cc","md":"#### [day1#lab-1-3] Predict, then profile, a training step\n\nLab 1.3 · 45 min\n\nFrom the entry's lab lines: fill an estimate sheet for three described workloads, estimate one training step of the box reader here, then profile it and split step time into data loading, compute and memory traffic.\n\n[D1_3.ipynb](https://sdaiaacademy.github.io/dev-inf-201/labs/D1_3.ipynb)\n\n- [ ] Estimate sheet for three described workloads (AI-off: first attempt) (12 min)\n- [ ] Estimate this machine's training step from operations and roofs (6 min)\n- [ ] Profile ten steps with labelled regions (8 min)\n- [ ] Split operator time into compute-bound and memory-bound (9 min)\n- [ ] Write the profile report and explain the gap (10 min)\n- [ ] ✱ Stretch: Record the same steps with a sampling profiler (py-spy) and compare what it sees with the framework's profiler","notes":"Graded lab. Task 1 is AI-off: twelve minutes, assistants closed, then compare with the solution. The graded evidence is the participant's own artifacts/lab1_3_profile_report.json (estimate sheet, profile split, the gap explained) and the summary of the trace; the trainer asks each participant to explain one line of their own split. A run log that records a fallback earns no mark for that step. Expect data loading to dominate the step with the supplied loader: it decodes and resizes every box in Python. Do not fix it today: Lab 2.4 does. On Colab the profiler adds the GPU activity only if the model is moved to the GPU; the lab runs on the processor on purpose.","minutes":null,"lo":[]},{"id":"s4","n":38,"title":"Tensors, operators and automatic differentiation","kind":"section","session":4,"hash":"6e7a76e3","md":"#### [day1#s4] Tensors, operators and automatic differentiation\n\n*Session 4*\n\n- Read a tensor's shape, strides and storage and tell a view from a copy\n- Count the operations of a backward pass against its forward pass\n- Measure what automatic differentiation keeps for the backward pass","notes":"","minutes":1,"lo":["LO2","LO3"]},{"id":"tensor-storage-strides","n":39,"title":"A tensor is a block of storage plus a shape and strides","kind":"content","session":4,"hash":"a821186c","md":"#### [day1#tensor-storage-strides] A tensor is a block of storage plus a shape and strides\n\n*What a tensor is*\n\n```python\n# file: python\na = torch.arange(6.0).reshape(2, 3)\na.stride()          # (3, 1)\nb = a.t()           # a view: same storage\nb.stride()          # (1, 3)\nb.is_contiguous()   # False\nc = b.contiguous()  # a copy, in the new order\n```\n\n- A view changes shape and strides, never the data.\n- Many kernels want contiguous memory and copy first.\n- A copy costs traffic; a view costs nothing.","notes":"Run the six lines live. The lab's first task asks the same question of four tensors, including a slice and a reshape.","minutes":3,"lo":["LO2"]},{"id":"slice-keeps-storage","n":40,"title":"A small slice of a large tensor keeps the whole storage alive","kind":"content","session":4,"hash":"895874c2","md":"#### [day1#slice-keeps-storage] A small slice of a large tensor keeps the whole storage alive\n\n*A memory trap*\n\n- `big[:64]` is a view: while it lives, all of `big` stays in memory.\n- Saving that slice, or keeping it in a list of results, keeps the whole block.\n- `.clone()` makes a small tensor of its own.\n\n> **Seen in this course's own labs.** A memory count jumped by the size of the whole training split until the input slice was cloned.","notes":"This happened while the course's Lab 1.4 was written: the bytes autograd saved looked like a constant of about 4 MiB plus a part that grew with the batch. The constant was the whole training split, kept alive by a sliced input. The lab now clones its inputs and says why.","minutes":3,"lo":["LO2","LO3"]},{"id":"operators-dispatch","n":41,"title":"Every operator call passes through the framework before any arithmetic starts","kind":"content","session":4,"hash":"df5e87e9","md":"#### [day1#operators-dispatch] Every operator call passes through the framework before any arithmetic starts\n\n*From a call to a kernel*\n\n1. **Python** your line: `F.relu(x)`\n2. **Dispatch** pick the kernel for this device, format and shape; record for autograd\n3. **Allocate** memory for the output\n4. **Kernel** the arithmetic itself\n\n> **A fixed cost per call.** Microseconds each; it matters when the kernel itself is small. Day 2 measures it.","notes":"This is the \"per-call cost\" of the estimate sheet. In eager execution every line pays it; graph capture and compilation (Day 2, Session 1) remove part of it.","minutes":4,"lo":["LO2"]},{"id":"graph-autograd-records","n":42,"title":"The forward pass records a graph; the backward pass walks it in reverse","kind":"content","session":4,"hash":"8853edf5","md":"#### [day1#graph-autograd-records] The forward pass records a graph; the backward pass walks it in reverse\n\n*Automatic differentiation*\n\n```python\n# file: python · a parallel example\nw = torch.randn(3, requires_grad=True)\ny = (w * 2).sum()\ny.grad_fn                 # SumBackward0\ny.grad_fn.next_functions  # ((MulBackward0, 0),)\ny.backward()\nw.grad                    # tensor([2., 2., 2.])\n```\n\n- Each result knows the function that made it.\n- Leaves that need gradients end in `AccumulateGrad`.\n- The graph is rebuilt on every forward pass in eager mode.","notes":"The lab walks the graph of the box reader's loss and counts the nodes; one AccumulateGrad per parameter tensor.","minutes":4,"lo":["LO2"]},{"id":"backward-twice-forward","n":43,"title":"A backward pass costs about twice the forward pass, so a training step costs about three","kind":"content","session":4,"hash":"751a1824","md":"#### [day1#backward-twice-forward] A backward pass costs about twice the forward pass, so a training step costs about three\n\n*The cost of learning*\n\n- **A linear layer, 512 to 256, batch 64.** Forward: 2 x 64 x 512 x 256 = 16.8 MFLOP. Backward: one product of that size for the input's gradient, one for the weights' gradient: 33.6 MFLOP.\n\n**≈ 3 x** forward operations per training step","notes":"The first layer of a network is the exception: no gradient is needed for the raw input, so its backward costs about the same as its forward. The lab counts both passes per layer with the framework's counter and finds that exception itself.","minutes":3,"lo":["LO2"]},{"id":"what-autograd-saves","n":44,"title":"Autograd keeps what each operator needs for its gradient until the backward pass uses it","kind":"content","session":4,"hash":"e8d57bc9","md":"#### [day1#what-autograd-saves] Autograd keeps what each operator needs for its gradient until the backward pass uses it\n\n*Memory between the passes*\n\n- A multiply keeps both inputs; a ReLU keeps its output; a max-pool keeps where each maximum came from.\n- These saved activations grow with the batch: twice the batch, twice the memory.\n- `torch.autograd.graph.saved_tensors_hooks` lets you see, or move, every saved tensor.\n\n> **The largest term of training memory.** Day 2 budgets it, then cuts it with mixed precision and checkpointing.","notes":"The pack and unpack hooks of saved_tensors_hooks are the documented way to inspect or offload saved tensors; the autograd notes show an example that sends large tensors to disk. One trap the docs mention: a pack hook that keeps the live input can create a reference cycle. Sources: PyTorch autograd mechanics notes.","minutes":4,"lo":["LO3"]},{"id":"chain-rule-one-op","n":45,"title":"Each operator's backward turns the gradient of its output into gradients of its inputs","kind":"content","session":4,"hash":"25b300c4","md":"#### [day1#chain-rule-one-op] Each operator's backward turns the gradient of its output into gradients of its inputs\n\n*Writing a backward by hand*\n\n- **Element-wise product y = a · b.** Given g = dL/dy: dL/da = g · b and dL/db = g · a. Both inputs must be saved: that is why a multiply keeps them.\n\n```python\n# file: python · check it against autograd\na = torch.randn(5, requires_grad=True)\nb = torch.randn(5, requires_grad=True)\ng = torch.randn(5)\n(a * b).backward(g)\ntorch.allclose(a.grad, g * b)   # True\n```","notes":"The lab does the same for a linear layer: three gradients (input, weights, bias), checked against autograd. Do not derive the linear case here. The pre-work module M1 builds a tiny tensor with gradients from scratch, in the spirit of TinyTorch.","minutes":3,"lo":["LO2"]},{"id":"from-scratch","n":46,"title":"Building a framework piece by piece is the fastest way to stop treating it as magic","kind":"content","session":4,"hash":"a6edc155","md":"#### [day1#from-scratch] Building a framework piece by piece is the fastest way to stop treating it as magic\n\n*Guided self-study*\n\n- **The Academy's auto-graded modules.** M1 before Day 1: a tensor with gradients. M2 after Day 2: memory and roofline calculators. M3 after Day 3: integer arithmetic and percentiles. Each ends with a grader that tests properties.\n- **TinyTorch.** An open set of build-it-yourself modules that accompanies the Machine Learning Systems book, from tensors to serving.","notes":"The three modules are in labs/selfstudy/ and count towards the graded share. TinyTorch is optional further study: its site describes 20 modules and a classroom release planned for spring 2027, so treat it as a preview. Its material is under a non-commercial licence: link to it, do not copy it. Sources: TinyTorch site.","minutes":2,"lo":["LO2"]},{"id":"check-autograd","n":47,"title":"What happens to the training step?","kind":"quiz","session":4,"hash":"c1071502","md":"#### [day1#check-autograd] What happens to the training step?\n\n*Checkpoint*\n\n**Question:** You double the batch of a convolutional network and change nothing else. What happens to the memory autograd saves for the backward pass, and to the operations per training step?\n\n- A. Saved memory stays the same; operations double\n- B. Saved memory doubles; operations stay the same\n- C. Both roughly double\n- D. Both roughly quadruple","notes":"Answer: both roughly double. The weights, gradients and optimiser state stay fixed, which is why the memory budget of Day 2 has a fixed part and a part per item.","minutes":3,"lo":["LO2","LO3"]},{"id":"lab-1-4","n":48,"title":"Inside one training step","kind":"lab","session":4,"hash":"45c10775","md":"#### [day1#lab-1-4] Inside one training step\n\nLab 1.4 · 40 min\n\nAddition to the entry's lab lines. Walk the graph of one loss, count forward and backward operations per layer, list what autograd saves for the backward pass, and write the backward of a linear layer.\n\n[D1_4.ipynb](https://sdaiaacademy.github.io/dev-inf-201/labs/D1_4.ipynb)\n\n- [ ] Views, strides and copies (6 min)\n- [ ] Walk the graph of one loss (7 min)\n- [ ] Forward and backward operations per layer (8 min)\n- [ ] What autograd saves, layer by layer (9 min)\n- [ ] Write the backward of a linear layer and check it (10 min)\n- [ ] ✱ Stretch: Check your linear backward against finite differences in double precision","notes":"AI-tutor. Common failures: counting the saved bytes of the parameters (the hook sees the weights too; the lab excludes them); a sliced input that keeps the whole split alive (the lab clones its inputs). Debrief: backward over forward is about 2 over the model, and 1 for the first convolution; saved activations grow exactly with the batch.","minutes":null,"lo":[]},{"id":"wrap-up","n":49,"title":"Three things to keep from today","kind":"content","session":4,"hash":"ab55e038","md":"#### [day1#wrap-up] Three things to keep from today\n\n*Day 1 · what to keep*\n\n- **Fit, then bound.** Memory decides where a model can run; max(operations / peak, bytes / bandwidth) is the floor of its time.\n- **Name the binder.** Data, algorithm or machine. Only a machine-bound job gets faster on a faster machine.\n- **Estimate, then measure.** The gap between the two is the finding. A labelled profile says where it is.","notes":"Ask two participants to read the gap sentence of their profile report aloud. Most will name the loader: say that Day 2 fixes it in its last session, after the memory budget.","minutes":3,"lo":[]},{"id":"next","n":50,"title":"Tomorrow: overhead, memory and the input pipeline","kind":"content","session":4,"hash":"d2483481","md":"#### [day1#next] Tomorrow: overhead, memory and the input pipeline\n\n*Before Day 2*\n\n- Finish any stretch item and the Day 1 practice questions (45 minutes of guided self-study).\n- Keep `labs/artifacts/lab1_3_profile_report.json` and your trace summary: they are graded.\n- Part A of the supervised estimation check opens Day 2: AI-off, roofline and the binding constraint.","notes":"The supervised check is the entry's 15% item, without AI assistance, in two parts of 60 minutes outside the teaching day; its paper is not in the repository.","minutes":2,"lo":[]}],"activities":[{"id":"check-fit-first-q1","slide":"check-fit-first","type":"single","prompt":"A keyword spotter has 300,000 parameters in float32. Its largest layer at batch 1 needs 0.5 MB for input and output together. Which targets of the sheet can hold it?","options":[{"key":"A","text":"All five, since 300,000 is a small number"},{"key":"B","text":"DC-1, NB-1, LP-1 and SB-1, but not MC-1"},{"key":"C","text":"Only DC-1 and LP-1"},{"key":"D","text":"Only DC-1 and NB-1, which have accelerators"}],"correct":[1],"explanation":"Weights 1.2 MB plus 0.5 MB of activations is about 1.7 MB: every target but the 256 KB microcontroller holds it.","misconceptions":["Counts parameters as bytes: 300,000 float32 parameters are 1.2 MB, which already exceeds 256 KB","","Treats the notebook GPU's memory as reserved for training; 1.7 MB fits any of the four larger targets","Confuses fit with speed: memory decides whether it runs, compute decides how fast"],"lo":["LO1"]},{"id":"check-roofline-q1","slide":"check-roofline","type":"single","prompt":"A kernel does 6 operations per byte it moves. On a machine of 300 GFLOP/s and 25 GB/s, which roof limits it, and what speed can it reach at most?","options":[{"key":"A","text":"Compute; 300 GFLOP/s"},{"key":"B","text":"Memory; about 4 GFLOP/s"},{"key":"C","text":"Neither; 12 GFLOP/s at the ridge point"},{"key":"D","text":"Memory; 150 GFLOP/s"}],"correct":[3],"explanation":"The ridge point is 300 / 25 = 12 FLOP per byte; at 6 the kernel sits on the slanted roof: 25 GB/s x 6 = 150 GFLOP/s.","misconceptions":["Takes the peak as the attainable speed without checking intensity against the ridge point of 12","Divides bandwidth by intensity instead of multiplying: speed grows with operations per byte","Reads the ridge point as a speed; 12 is operations per byte, not GFLOP/s",""],"lo":["LO1"]},{"id":"check-binding-q1","slide":"check-binding","type":"single","prompt":"A job reads 1,000 sheets. Each sheet arrives over a link at 5 MB per second and is 1 MB. Each sheet costs 2 GFLOP on a target of 100 GFLOP/s. Which statement is right?","options":[{"key":"A","text":"Data binds: about 200 s of transfer against 20 s of compute"},{"key":"B","text":"Machine binds: 2 GFLOP is far more than 1 MB"},{"key":"C","text":"Algorithm binds: one call per sheet is too many calls"},{"key":"D","text":"Data binds: about 5,000 s of transfer"}],"correct":[0],"explanation":"Transfer 1,000 x 1 MB / 5 MB/s = 200 s; compute 1,000 x 2 GFLOP / 100 GFLOP/s = 20 s. The link sets the time.","misconceptions":["","Compares operations per sheet with bytes per sheet instead of comparing the two times","Adds a fixed cost that the job description does not contain","Divides the link rate the wrong way: 1 MB at 5 MB/s takes 0.2 s, not 5 s"],"lo":["LO1"]},{"id":"check-autograd-q1","slide":"check-autograd","type":"single","prompt":"You double the batch of a convolutional network and change nothing else. What happens to the memory autograd saves for the backward pass, and to the operations per training step?","options":[{"key":"A","text":"Saved memory stays the same; operations double"},{"key":"B","text":"Saved memory doubles; operations stay the same"},{"key":"C","text":"Both roughly double"},{"key":"D","text":"Both roughly quadruple"}],"correct":[2],"explanation":"Saved activations and operations are both per item; the weights, their gradients and the optimiser state do not grow.","misconceptions":["Treats saved memory as a property of the weights; the saved activations belong to the items in the batch","Assumes the backward pass is skipped for larger batches; every item still needs both passes","","Squares the batch: activation memory and operations grow linearly with it, not with its square"],"lo":["LO3"]}],"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":"day1.md","llms":"../llms.txt"},"tasks":[],"tools":[]},"bridge":{"allowedOrigins":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="deck" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capstone · Capstone: one model, two targets, one decision · Machine Learning Systems on One Machine</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="capstone.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<div class="deck" data-course="Machine Learning Systems on One Machine" data-track="ai-engineering" data-day="Capstone">
+<section class="slide title" id="title" data-auto="title" data-label="Welcome" data-n="1">
+  <div class="kicker">SDAIA Academy · Machine Learning Systems on One Machine</div>
+  <h1>Capstone: one model, two targets, one decision</h1>
+  <p class="lead mt">Capstone: Five minutes of talk, then five in which the assessor names a benchmark to re-run live</p>
+  <div class="meta"><span class="track">AI Engineering Track</span><span>4 teaching days + capstone day</span><span>5 min talk and demo · 5 min Q&amp;A</span><span>DEV-INF-201</span></div>
+  <aside class="notes">Today is theirs: keep your own talking to the opening and the closing. Confirm the running order, the screen sharing and that every participant can run one benchmark of their repository on the machine they will present from.</aside>
+</section>
+
+<section class="slide" id="agenda" data-label="Agenda" data-n="2">
+  <div class="kicker">Capstone day</div>
+  <h2>How the defences run</h2>
+  <div class="agenda">
+    <div class="item now"><div><b>Opening and final preparation</b><small>the rules, then a rehearsal of the talk and the live re-run</small></div></div>
+    <div class="item"><div><b>Twelve defences</b><small>each one timed: a talk, then a live re-run and questions</small></div></div>
+    <div class="item"><div><b>Review and the follow-up task</b><small>what the defences showed, then the task tracked after the course</small></div></div>
+  </div>
+  <aside class="notes">Durations from the plan: opening 10, preparation 40, twelve defences of 10 with 2-minute changeovers (144), review 26, follow-up brief 20. With fewer participants, give the time to the review.</aside>
+</section>
+
+<section class="slide" id="the-task" data-lo="LO6" data-label="The task" data-n="3">
+  <div class="kicker">The task, again</div>
+  <h2>One model on two targets, measured against the sheet, and a decision per target that you defend</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-teal"><h4>The evidence</h4><p class="small mb0">Estimates committed first, profiler summaries, run logs, five-run benchmarks.</p></div>
+    <div class="card c-cyan"><h4>The report</h4><p class="small mb0">p50, p99, throughput and spread at the required rate, with the conditions.</p></div>
+    <div class="card c-coral"><h4>The memo</h4><p class="small mb0">Ship, restrict or hold per target, energy as a range, limits, who decides.</p></div>
+  </div>
+  <aside class="notes">The brief and the requirement sheet are in labs/capstone/. AI-full: participants may have built with an assistant; the defence checks that they can explain and re-run what they submitted.</aside>
+</section>
+
+<section class="slide" id="rubric" data-lo="LO6" data-label="The rubric" data-n="4">
+  <div class="kicker">How the capstone is marked</div>
+  <h2>Five criteria, 100 points; the oral defence is marked on its own</h2>
+  <div class="bars">
+    <div class="row"><span>Requirement sheet on both targets</span><div class="bar c-teal" style="--w:100%"></div><span class="val">25</span></div>
+    <div class="row"><span>Benchmark method</span><div class="bar c-cyan" style="--w:80%"></div><span class="val">20</span></div>
+    <div class="row"><span>Compression or acceleration, measured</span><div class="bar c-coral" style="--w:80%"></div><span class="val">20</span></div>
+    <div class="row"><span>Estimate before measurement</span><div class="bar c-purple" style="--w:60%"></div><span class="val">15</span></div>
+    <div class="row"><span>Decision memo</span><div class="bar c-amber" style="--w:80%"></div><span class="val">20</span></div>
+  </div>
+  <div class="callout tip mt"><b>The pass rule.</b> At least 60% on the capstone, and 70% over the whole course.</div>
+  <aside class="notes">The capstone is 40% of the course mark and the oral defence 10%. The rubric criteria and weights are in the README and in labs/capstone/BRIEF.md. A requirement that is not met but measured honestly, with the gap explained, can still earn most of the first criterion: the criterion reads "met, or the gap is measured".</aside>
+</section>
+
+<section class="slide" id="format" data-lo="LO6" data-label="Format" data-n="5">
+  <div class="kicker">Format</div>
+  <h2>Ten minutes: five of talk, then five in which the assessor names a benchmark to re-run live</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Five minutes of talk</h4><p class="small mb0">The decision per target first, then the evidence that carries it, then the limits.</p></div>
+    <div class="card c-coral"><h4>Five minutes with the assessor</h4><p class="small mb0">One benchmark from the repository, chosen by the assessor, re-run now; questions on its result and on the memo.</p></div>
+  </div>
+  <div class="callout note mt"><b>Peer notes.</b> After each defence, everyone writes one strength and one question.</div>
+  <aside class="notes">Choose the benchmark to re-run from the repository's README; prefer the one that carries the memo's decision. A re-run that differs from the report is not a failure in itself: ask whether the difference is inside the reported spread.</aside>
+</section>
+
+<section class="slide" id="rerun-rules" data-lo="LO5" data-label="The re-run" data-n="6">
+  <div class="kicker">The live re-run</div>
+  <h2>The re-run is the authenticity check: the same command, the same method, a result inside the reported spread</h2>
+  <ul class="bullets">
+    <li>One command from the repository's README, about two minutes.</li>
+    <li>Read the result aloud against the report: inside the range or not, and why.</li>
+    <li>A shorter run of the same method is fine if the README says how it differs.</li>
+  </ul>
+  <aside class="notes">The entry's authenticity rule: committed profiler traces and run logs, and a live defence in which the participant re-runs a benchmark the assessor selects. If the machine is busier than when the report was made, a slower result is expected; the participant should say so.</aside>
+</section>
+
+<section class="slide order" id="running-order" data-label="Running order" data-n="7">
+  <div class="kicker">Running order</div>
+  <h2>Who defends when</h2>
+  <div class="cols cols-2 gap-s">
+    <table class="t small">
+      <tr><th>#</th><th>Participant</th><th>Second target</th></tr>
+      <tr><td>1</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+      <tr><td>2</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+      <tr><td>3</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+      <tr><td>4</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+      <tr><td>5</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+      <tr><td>6</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+    </table>
+    <table class="t small">
+      <tr><th>#</th><th>Participant</th><th>Second target</th></tr>
+      <tr><td>7</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+      <tr><td>8</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+      <tr><td>9</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+      <tr><td>10</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+      <tr><td>11</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+      <tr><td>12</td><td><input placeholder="participant"></td><td><input placeholder="target"></td></tr>
+    </table>
+  </div>
+  <aside class="notes">Type the order in at the start; the fields can be edited live and are not saved, so keep the list in your notes too.</aside>
+</section>
+
+<section class="slide dark" id="final-prep" data-label="Final preparation" data-n="8">
+  <div class="kicker">Before the first defence</div>
+  <h1>Final preparation · 40 minutes</h1>
+  <div class="timer" data-minutes="40"></div>
+  <p class="lead">Rehearse the talk once, run every benchmark in your README once on this machine.</p>
+  <aside class="notes">Press T to start the timer. Walk round and ask each participant which benchmark they least want re-run, then make sure that one works. Breaks are not slides: press B when the room needs one.</aside>
+</section>
+
+<section class="slide dark presenting" id="now-presenting" data-label="Now defending" data-n="9">
+  <div class="kicker center">Now defending</div>
+  <div class="center"><input placeholder="Participant · second target"></div>
+  <div class="timers mt">
+    <div><h3>Talk</h3><div class="timer" data-minutes="5"></div></div>
+    <div><h3>Re-run and questions</h3><div class="timer" data-minutes="5"></div></div>
+  </div>
+  <aside class="notes">Type the participant and press T to start the talk timer; start the second when the talk ends. Questions that work: which requirement decided the answer on the constrained target; what the estimate predicted and why the measurement differed; what the energy range rests on; who signs the decision. Reuse this slide for every participant.</aside>
+</section>
+
+<section class="slide" id="review" data-label="Trainer review" data-n="10">
+  <div class="kicker">Trainer review</div>
+  <h2>What the defences showed</h2>
+  <div class="cols cols-3">
+    <div class="card c-teal"><h4>Strongest patterns</h4><p class="small mb0">What several repositories got right.</p></div>
+    <div class="card c-coral"><h4>Common gaps</h4><p class="small mb0">What most would fix next.</p></div>
+    <div class="card c-purple"><h4>One surprise</h4><p class="small mb0">A result nobody predicted.</p></div>
+  </div>
+  <aside class="notes">Fill these in from your marking notes during the last break. Name repositories for strengths; keep gaps anonymous. Typical gaps: an estimate written after the measurement, one run reported as a result, per-class accuracy missing after compression, a memo signed by the person who measured.</aside>
+</section>
+
+<section class="slide" id="follow-up" data-lo="LO6" data-label="Follow-up task" data-n="11">
+  <div class="kicker">The tracked follow-up task</div>
+  <h2>Within a month: apply the method once to a model you work with, and send the memo</h2>
+  <ul class="bullets">
+    <li>Estimate first, then profile and benchmark it on the machine it runs on.</li>
+    <li>Change one thing, measure again, with per-class or per-group results.</li>
+    <li>A one-page memo: ship, restrict or hold, with the energy range and the limits.</li>
+  </ul>
+  <aside class="notes">About 150 minutes of the course's guided self-study hours. Public data or a public model is fine when work data cannot leave the organisation; never send restricted data to the trainer. Tracked for completion, not marked.</aside>
+</section>
+
+<section class="slide" id="what-next" data-label="After the course" data-n="12">
+  <div class="kicker">After the course</div>
+  <h2>Where to go next</h2>
+  <ul class="bullets">
+    <li><b>DEV-OPS-201:</b> run the service: containers, health checks, monitoring, rollout. Bring your hand-off sheet.</li>
+    <li><b>DEV-INF-302 to DEV-INF-304:</b> accelerators, device runtimes, energy on devices.</li>
+    <li><b>DEV-INF-401 and DEV-INF-402:</b> large-model serving and distributed training.</li>
+  </ul>
+  <aside class="notes">The Machine Learning Systems book (Harvard) and its TinyTorch modules are good further reading; link to them, their material is under a non-commercial licence.</aside>
+</section>
+
+<section class="slide dark" id="thanks" data-label="Thank you" data-n="13">
+  <div class="kicker">SDAIA Academy</div>
+  <h1>Thank you</h1>
+  <p class="lead">Machine Learning Systems on One Machine</p>
+</section>
+</div>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T22:25:38Z","version":"2027.1.0","commit":"6c5328c"},"course":{"id":"dev-inf-201","code":"DEV-INF-201","title":"Machine Learning Systems on One Machine","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-inf-201/","repo":"SDAIAAcademy/dev-inf-201","home":"../index.html"},"deck":{"id":"capstone","kind":"capstone","day":5,"label":"Capstone","title":"Capstone: one model, two targets, one decision","prev":"day4.html","next":null,"md":"capstone.md","alt":{}},"sessions":[],"slides":[{"id":"title","n":1,"title":"Capstone: one model, two targets, one decision","kind":"title","session":0,"hash":"f7b3296b","md":"#### [capstone#title] Capstone: one model, two targets, one decision\n\n*SDAIA Academy · Machine Learning Systems on One Machine*\n\nCapstone: Five minutes of talk, then five in which the assessor names a benchmark to re-run live\n\nAI Engineering Track · 4 teaching days + capstone day · 5 min talk and demo · 5 min Q&A · DEV-INF-201","notes":"Today is theirs: keep your own talking to the opening and the closing. Confirm the running order, the screen sharing and that every participant can run one benchmark of their repository on the machine they will present from.","minutes":null,"lo":[]},{"id":"agenda","n":2,"title":"How the defences run","kind":"content","session":0,"hash":"7b92dc18","md":"#### [capstone#agenda] How the defences run\n\n*Capstone day*\n\n- **Opening and final preparation**: the rules, then a rehearsal of the talk and the live re-run\n- **Twelve defences**: each one timed: a talk, then a live re-run and questions\n- **Review and the follow-up task**: what the defences showed, then the task tracked after the course","notes":"Durations from the plan: opening 10, preparation 40, twelve defences of 10 with 2-minute changeovers (144), review 26, follow-up brief 20. With fewer participants, give the time to the review.","minutes":null,"lo":[]},{"id":"the-task","n":3,"title":"One model on two targets, measured against the sheet, and a decision per target that you defend","kind":"content","session":0,"hash":"6f5f0dd6","md":"#### [capstone#the-task] One model on two targets, measured against the sheet, and a decision per target that you defend\n\n*The task, again*\n\n- **The evidence.** Estimates committed first, profiler summaries, run logs, five-run benchmarks.\n- **The report.** p50, p99, throughput and spread at the required rate, with the conditions.\n- **The memo.** Ship, restrict or hold per target, energy as a range, limits, who decides.","notes":"The brief and the requirement sheet are in labs/capstone/. AI-full: participants may have built with an assistant; the defence checks that they can explain and re-run what they submitted.","minutes":null,"lo":["LO6"]},{"id":"rubric","n":4,"title":"Five criteria, 100 points; the oral defence is marked on its own","kind":"content","session":0,"hash":"055c325e","md":"#### [capstone#rubric] Five criteria, 100 points; the oral defence is marked on its own\n\n*How the capstone is marked*\n\n| Item | Value |\n| --- | --- |\n| Requirement sheet on both targets | 25 |\n| Benchmark method | 20 |\n| Compression or acceleration, measured | 20 |\n| Estimate before measurement | 15 |\n| Decision memo | 20 |\n\n> **The pass rule.** At least 60% on the capstone, and 70% over the whole course.","notes":"The capstone is 40% of the course mark and the oral defence 10%. The rubric criteria and weights are in the README and in labs/capstone/BRIEF.md. A requirement that is not met but measured honestly, with the gap explained, can still earn most of the first criterion: the criterion reads \"met, or the gap is measured\".","minutes":null,"lo":["LO6"]},{"id":"format","n":5,"title":"Ten minutes: five of talk, then five in which the assessor names a benchmark to re-run live","kind":"content","session":0,"hash":"98b9ece4","md":"#### [capstone#format] Ten minutes: five of talk, then five in which the assessor names a benchmark to re-run live\n\n*Format*\n\n- **Five minutes of talk.** The decision per target first, then the evidence that carries it, then the limits.\n- **Five minutes with the assessor.** One benchmark from the repository, chosen by the assessor, re-run now; questions on its result and on the memo.\n\n> **Peer notes.** After each defence, everyone writes one strength and one question.","notes":"Choose the benchmark to re-run from the repository's README; prefer the one that carries the memo's decision. A re-run that differs from the report is not a failure in itself: ask whether the difference is inside the reported spread.","minutes":null,"lo":["LO6"]},{"id":"rerun-rules","n":6,"title":"The re-run is the authenticity check: the same command, the same method, a result inside the reported spread","kind":"content","session":0,"hash":"8715f1a0","md":"#### [capstone#rerun-rules] The re-run is the authenticity check: the same command, the same method, a result inside the reported spread\n\n*The live re-run*\n\n- One command from the repository's README, about two minutes.\n- Read the result aloud against the report: inside the range or not, and why.\n- A shorter run of the same method is fine if the README says how it differs.","notes":"The entry's authenticity rule: committed profiler traces and run logs, and a live defence in which the participant re-runs a benchmark the assessor selects. If the machine is busier than when the report was made, a slower result is expected; the participant should say so.","minutes":null,"lo":["LO5"]},{"id":"running-order","n":7,"title":"Who defends when","kind":"order","session":0,"hash":"535bed44","md":"#### [capstone#running-order] Who defends when\n\n*Running order*\n\n| # | Participant | Second target |\n| --- | --- | --- |\n| 1 |  |  |\n| 2 |  |  |\n| 3 |  |  |\n| 4 |  |  |\n| 5 |  |  |\n| 6 |  |  |\n\n| # | Participant | Second target |\n| --- | --- | --- |\n| 7 |  |  |\n| 8 |  |  |\n| 9 |  |  |\n| 10 |  |  |\n| 11 |  |  |\n| 12 |  |  |","notes":"Type the order in at the start; the fields can be edited live and are not saved, so keep the list in your notes too.","minutes":null,"lo":[]},{"id":"final-prep","n":8,"title":"Final preparation · 40 minutes","kind":"content","session":0,"hash":"70ef0329","md":"#### [capstone#final-prep] Final preparation · 40 minutes\n\n*Before the first defence*\n\nRehearse the talk once, run every benchmark in your README once on this machine.","notes":"Press T to start the timer. Walk round and ask each participant which benchmark they least want re-run, then make sure that one works. Breaks are not slides: press B when the room needs one.","minutes":null,"lo":[]},{"id":"now-presenting","n":9,"title":"Talk","kind":"presenting","session":0,"hash":"d0749864","md":"#### [capstone#now-presenting] Talk\n\n*Now defending*\n\n##### Re-run and questions","notes":"Type the participant and press T to start the talk timer; start the second when the talk ends. Questions that work: which requirement decided the answer on the constrained target; what the estimate predicted and why the measurement differed; what the energy range rests on; who signs the decision. Reuse this slide for every participant.","minutes":null,"lo":[]},{"id":"review","n":10,"title":"What the defences showed","kind":"content","session":0,"hash":"62500ffa","md":"#### [capstone#review] What the defences showed\n\n*Trainer review*\n\n- **Strongest patterns.** What several repositories got right.\n- **Common gaps.** What most would fix next.\n- **One surprise.** A result nobody predicted.","notes":"Fill these in from your marking notes during the last break. Name repositories for strengths; keep gaps anonymous. Typical gaps: an estimate written after the measurement, one run reported as a result, per-class accuracy missing after compression, a memo signed by the person who measured.","minutes":null,"lo":[]},{"id":"follow-up","n":11,"title":"Within a month: apply the method once to a model you work with, and send the memo","kind":"content","session":0,"hash":"07211d83","md":"#### [capstone#follow-up] Within a month: apply the method once to a model you work with, and send the memo\n\n*The tracked follow-up task*\n\n- Estimate first, then profile and benchmark it on the machine it runs on.\n- Change one thing, measure again, with per-class or per-group results.\n- A one-page memo: ship, restrict or hold, with the energy range and the limits.","notes":"About 150 minutes of the course's guided self-study hours. Public data or a public model is fine when work data cannot leave the organisation; never send restricted data to the trainer. Tracked for completion, not marked.","minutes":null,"lo":["LO6"]},{"id":"what-next","n":12,"title":"Where to go next","kind":"content","session":0,"hash":"c52e3095","md":"#### [capstone#what-next] Where to go next\n\n*After the course*\n\n- **DEV-OPS-201:** run the service: containers, health checks, monitoring, rollout. Bring your hand-off sheet.\n- **DEV-INF-302 to DEV-INF-304:** accelerators, device runtimes, energy on devices.\n- **DEV-INF-401 and DEV-INF-402:** large-model serving and distributed training.","notes":"The Machine Learning Systems book (Harvard) and its TinyTorch modules are good further reading; link to them, their material is under a non-commercial licence.","minutes":null,"lo":[]},{"id":"thanks","n":13,"title":"Thank you","kind":"content","session":0,"hash":"8fc5fab3","md":"#### [capstone#thanks] Thank you\n\n*SDAIA Academy*\n\nMachine Learning Systems on One Machine","notes":"","minutes":null,"lo":[]}],"activities":[],"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":"capstone.md","llms":"../llms.txt"},"tasks":[],"tools":[]},"bridge":{"allowedOrigins":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>

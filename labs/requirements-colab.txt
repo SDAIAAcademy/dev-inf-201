@@ -1,0 +1,5 @@
+# Colab already has torch, numpy, scikit-learn, numba, matplotlib and pillow: they are not
+# reinstalled, so the notebook GPU keeps the CUDA build of torch that Colab ships.
+fastapi>=0.115
+uvicorn>=0.34
+httpx>=0.28

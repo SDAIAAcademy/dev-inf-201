@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-ax="deck" data-track="ai-engineering">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day 2 · Frameworks and training · Machine Learning Systems on One Machine</title>
+<meta name="generator" content="SDAIA Academy engine 1.0.0">
+<link rel="icon" href="../_engine/icon.svg">
+<link rel="alternate" type="text/markdown" href="day2.md">
+<link rel="describedby" href="../llms.txt">
+<link rel="stylesheet" href="../_engine/academy.css">
+</head>
+<body>
+<div class="deck" data-course="Machine Learning Systems on One Machine" data-track="ai-engineering" data-day="Day 2">
+<!-- ======================= OPENING (counts to session 1) ======================= -->
+<section class="slide title" id="title" data-auto="title" data-minutes="2" data-label="Welcome" data-n="1">
+  <div class="kicker">SDAIA Academy · Machine Learning Systems on One Machine</div>
+  <h1>Frameworks and training</h1>
+  <p class="lead mt">Day 2: Overhead, memory, precision and the input pipeline of one training run</p>
+  <div class="meta"><span class="track">AI Engineering Track</span><span>4 teaching days + capstone day</span><span>4 sessions · 4 labs</span><span>DEV-INF-201</span></div>
+  <aside class="notes"><p>Welcome back. Yesterday ended with a profile in which the box reader's step waited for its loader. Today keeps the model and looks at the framework around it: the cost of each call, the memory of a training step, and the loader. Ask one participant to read the gap sentence of their Lab 1.3 report: it sets up session 4.</p></aside>
+</section>
+
+<section class="slide" id="day1-recap" data-label="Yesterday" data-minutes="2" data-n="2">
+  <div class="kicker">From Day 1</div>
+  <h2>Yesterday we estimated, then measured; today we change what the framework does</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-teal"><h4>Fit, then bound</h4><p class="small mb0">Memory decides where a model runs; the roofline gives the floor of its time.</p></div>
+    <div class="card c-cyan"><h4>Name the binder</h4><p class="small mb0">Data, algorithm or machine: only one of them is worth fixing first.</p></div>
+    <div class="card c-coral"><h4>A step is operators</h4><p class="small mb0">Each call is dispatched, each backward costs about twice its forward, and autograd keeps activations.</p></div>
+  </div>
+  <div class="callout tip mt"><b>Today.</b> The cost of a call, the memory of a step, two ways to cut it, and the loader that feeds it.</div>
+  <aside class="notes"><p>Two minutes. The third card is the bridge: Lab 1.4 counted what autograd keeps; session 2 turns that count into a budget and session 3 cuts it.</p></aside>
+</section>
+
+<section class="slide" id="agenda" data-auto="agenda" data-minutes="1" data-label="Agenda" data-n="3">
+  <div class="kicker">Today</div>
+  <h2>Frameworks and training</h2>
+  <div class="agenda"><div class="item"><div><b>Session 1 · Eager execution, graph capture and compilation</b><small>Each eager call pays a fixed cost; capturing a graph and compiling it removes some of that cost and fuses work</small></div></div><div class="item"><div><b>Session 2 · Training memory</b><small>Weights, gradients, optimiser state and saved activations: a budget by hand, then measured</small></div></div><div class="item"><div><b>Session 3 · Mixed precision and activation checkpointing</b><small>Two ways to cut activation memory, each with a price in time or accuracy</small></div></div><div class="item"><div><b>Session 4 · Input pipelines and data loading</b><small>A step waits for data more often than people think; decode once, transform in batches, load in parallel</small></div></div></div>
+</section>
+
+<!-- ======================= SESSION 1 ======================= -->
+<section class="slide section" id="s1" data-auto="section" data-session="1" data-label="Session 1" data-minutes="1" data-n="4">
+  <div class="kicker">Session 1</div>
+  <h1>Eager execution, graph capture and compilation</h1>
+  <ul class="bullets outcomes"><li>Measure the fixed cost of one eager operator call</li><li>Capture a model as a graph and list its operators</li><li>Measure the first-call cost and the steady-state effect of compilation</li></ul>
+  <div class="sess-no">01</div>
+</section>
+
+<section class="slide" id="eager-call-path" data-lo="LO2" data-label="An eager call" data-minutes="3" data-n="5" data-session="1">
+  <div class="kicker">Eager execution</div>
+  <h2>In eager mode every operator call pays a fixed cost before its arithmetic starts</h2>
+  <div class="flow">
+    <div class="step c-navy"><b>Python</b>the line runs; arguments are checked</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Dispatcher</b>device, format and autograd decide the kernel</div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Allocation</b>an output tensor is made</div>
+    <div class="arrow">→</div>
+    <div class="step c-coral"><b>Kernel</b>the arithmetic, then back to Python</div>
+  </div>
+  <ul class="bullets mt">
+    <li>The first three steps cost microseconds whatever the size of the tensor.</li>
+    <li>Eager mode is easy to debug because each line runs at once; that is also why it cannot plan ahead.</li>
+  </ul>
+  <aside class="notes"><p>Recall the dispatch slide of Day 1, session 4. The point now is the number: a few to tens of microseconds per call on a laptop, more on a loaded machine. On a GPU the launch itself adds a few microseconds more, and the processor must stay ahead of the device. Do not give the lab's measured floor: participants measure it in task 1.</p></aside>
+</section>
+
+<section class="slide" id="overhead-regime" data-lo="LO2" data-label="Overhead" data-minutes="3" data-n="6" data-session="1">
+  <div class="kicker">When overhead wins</div>
+  <h2>Small work in many calls is bound by overhead, not by either roof</h2>
+  <div class="cols cols-2">
+    <div class="card c-navy"><h4>A parallel example</h4><p class="small mb0">A layer normalisation written as six element-wise calls on 4,096 numbers. Arithmetic: about 25,000 operations, a fraction of a microsecond at 100 GFLOP/s. Overhead: 6 calls x 10 µs = 60 µs. The roofline predicts nothing useful here.</p></div>
+    <ul class="bullets">
+      <li>Typical cases: batch-1 inference, many tiny layers, a token generated per call.</li>
+      <li>Three remedies: <b>batch</b> the work, <b>fuse</b> the calls, <b>capture</b> the graph so Python is not in the loop.</li>
+    </ul>
+  </div>
+  <div class="callout note mt"><b>Third regime.</b> Day 1 had compute and memory traffic; below a certain size the fixed cost per call is the binder.</div>
+  <aside class="notes"><p>This is the "algorithm" binder of Day 1 seen from inside the framework: the way the work is cut into calls sets the time. Ask: at what size would you expect the time of an addition to start growing with n? Let them guess; Lab 2.1 measures it.</p></aside>
+</section>
+
+<section class="slide" id="batch-small-calls" data-lo="LO2" data-label="Batching" data-minutes="3" data-n="7" data-session="1">
+  <div class="kicker">Remedy one</div>
+  <h2>One call over a batch replaces a thousand calls over single items</h2>
+  <pre class="code s" data-file="python · a parallel example: 1,000 dot products"><code class="language-python">W = torch.randn(<span class="hljs-number">1000</span>, <span class="hljs-number">16</span>); v = torch.randn(<span class="hljs-number">16</span>)
+
+slow = torch.stack([w @ v <span class="hljs-keyword">for</span> w <span class="hljs-keyword">in</span> W])   <span class="hljs-comment"># 1,000 calls</span>
+fast = W @ v                              <span class="hljs-comment"># one call, same numbers</span>
+torch.allclose(slow, fast)                <span class="hljs-comment"># True</span></code></pre>
+  <p class="small mt">At 10 µs per call the loop pays about 10 ms of overhead for 32,000 operations; the single call pays it once.</p>
+  <aside class="notes"><p>The same idea appears all week: a batch of boxes, a batch of requests on Day 4. The lab uses a different shape (a batch of small matrix products) on purpose. Mention that vectorised code is also easier for a compiler to fuse.</p></aside>
+</section>
+
+<section class="slide" id="graph-capture" data-lo="LO2" data-label="Graph capture" data-minutes="4" data-n="8" data-session="1">
+  <div class="kicker">Remedy two</div>
+  <h2>Capturing a graph records every operator once, so the framework can plan the whole step</h2>
+  <div class="cols cols-2">
+    <ul class="bullets">
+      <li><code>torch.export</code> runs the model once on a sample input and returns a graph of operators.</li>
+      <li>A graph has no Python between operators: it can be fused, planned for memory, saved and run elsewhere.</li>
+      <li>Capture fails or splits where Python decides on a tensor's value.</li>
+    </ul>
+    <div class="card c-teal"><h4>What a graph lets you do</h4><p class="small mb0">Fuse neighbouring element-wise operators; reuse buffers whose lifetimes do not overlap; hand the graph to a device runtime (DEV-INF-303 goes there).</p></div>
+  </div>
+  <aside class="notes"><p>Keep the tools apart: torch.export gives a whole graph or an error; torch.compile captures what it can and falls back to Python for the rest. Lab 2.1 lists the box reader's operators from an exported graph.</p></aside>
+</section>
+
+<section class="slide" id="compile-pipeline" data-lo="LO2" data-label="Compilation" data-minutes="4" data-n="9" data-session="1">
+  <div class="kicker">Remedy three</div>
+  <h2>A compiler turns the captured graph into fused kernels, and the first call pays for it</h2>
+  <div class="flow">
+    <div class="step c-navy"><b>Capture</b>Python bytecode to a graph</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Backward graph</b>traced ahead of time for training</div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Code generation</b>fused C++ or GPU kernels</div>
+  </div>
+  <ul class="bullets mt">
+    <li>The first call compiles: seconds to minutes. Later calls reuse the result while shapes and types stay the same.</li>
+    <li>The default backend needs a C++ compiler on the processor; without one it fails at the first call.</li>
+  </ul>
+  <aside class="notes"><p>Source: the torch.compile tutorial (it states that the first calls are slow and that a C++ compiler is needed). On Windows laptops without build tools the default backend fails; the lab then uses the aot_eager backend, which captures but does not generate code, and says so in the run log. On Colab the default backend works.</p></aside>
+</section>
+
+<section class="slide" id="fusion-bytes" data-lo="LO1 LO2" data-label="Fusion" data-minutes="3" data-n="10" data-session="1">
+  <div class="kicker">Why fusion pays</div>
+  <h2>Fusing element-wise operators reads and writes the data once instead of once per operator</h2>
+  <table class="t small">
+    <tr><th>relu(x * w + b) on 10 million numbers</th><th class="num">Bytes moved</th><th class="num">At 25 GB/s</th></tr>
+    <tr><td>Three kernels: multiply, add, ReLU</td><td class="num">240 MB</td><td class="num">9.6 ms</td></tr>
+    <tr class="hl"><td>One fused kernel</td><td class="num">80 MB</td><td class="num">3.2 ms</td></tr>
+  </table>
+  <p class="small mt">Each unfused kernel reads 40 MB and writes 40 MB. Fusion raises the arithmetic intensity of the same work, and removes two calls.</p>
+  <aside class="notes"><p>Connect to the roofline: memory-bound element-wise chains are where fusion helps most; a large convolution is already compute-bound and gains little. The figures are illustrative, with the scalars w and b ignored.</p></aside>
+</section>
+
+<section class="slide" id="graph-breaks" data-lo="LO2" data-label="Graph breaks" data-minutes="3" data-n="11" data-session="1">
+  <div class="kicker">Where capture stops</div>
+  <h2>A Python decision on a tensor's value splits the graph in two</h2>
+  <pre class="code s" data-file="python · a parallel example"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title function_">clip</span>(<span class="hljs-params">x</span>):
+    <span class="hljs-keyword">if</span> x.<span class="hljs-built_in">abs</span>().<span class="hljs-built_in">max</span>() &gt; <span class="hljs-number">5</span>:      <span class="hljs-comment"># Python needs the value: graph break</span>
+        x = x.clamp(-<span class="hljs-number">5</span>, <span class="hljs-number">5</span>)
+    <span class="hljs-keyword">return</span> x
+
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">clip_traced</span>(<span class="hljs-params">x</span>):
+    <span class="hljs-keyword">return</span> x.clamp(-<span class="hljs-number">5</span>, <span class="hljs-number">5</span>)      <span class="hljs-comment"># same result, no break</span></code></pre>
+  <ul class="bullets mt">
+    <li>Also breaks: <code>.item()</code>, printing a tensor, calls into libraries the compiler cannot see.</li>
+    <li>New input shapes can trigger a new compilation.</li>
+  </ul>
+  <aside class="notes"><p>The stretch item of Lab 2.1 counts breaks with torch._dynamo.explain. Clamping is the same function here because clamping values already inside the range changes nothing; with torch.where any condition can be written without Python.</p></aside>
+</section>
+
+<section class="slide" id="compile-honest" data-lo="LO2 LO5" data-label="Report it" data-minutes="2" data-n="12" data-session="1">
+  <div class="kicker">Honest reporting</div>
+  <h2>Report the first call and the steady state separately, and name the backend</h2>
+  <div class="cols cols-2">
+    <div class="card c-coral"><h4>First call</h4><p class="small mb0">Capture and compilation. It matters for a short job, a server that scales from zero, or a shape that keeps changing.</p></div>
+    <div class="card c-teal"><h4>Steady state</h4><p class="small mb0">After warm-up, the median of many calls. It matters for a long run or a busy server.</p></div>
+  </div>
+  <div class="callout warn mt"><b>Compiled is not always faster.</b> At a tiny batch the capture machinery can cost more than it saves: measure both.</div>
+  <aside class="notes"><p>This prepares Day 3, session 4 (benchmark hygiene): warm-up is the rule there too. A report that says "compiled: 2x faster" without the backend, the first-call time and the batch size cannot be checked.</p></aside>
+</section>
+
+<section class="slide" id="check-overhead" data-lo="LO2" data-label="Checkpoint" data-minutes="4" data-n="13" data-session="1">
+  <div class="kicker">Checkpoint</div>
+  <h2>What does fusing the graph change?</h2>
+  <div class="quiz" data-type="single" data-lo="LO2" data-id="check-overhead-q1">
+    <p class="lead">A model runs 40 small operators per prediction at batch 1. Each call costs about 10 µs of fixed overhead and 2 µs of arithmetic. A compiler captures the graph and fuses it into 8 kernels. What happens to the steady-state time?</p>
+    <div class="opts">
+      <div class="opt" data-why="The arithmetic is unchanged, but the time here is mostly the fixed cost per call, and the number of calls falls from 40 to 8" data-k="A">Nothing: the arithmetic is the same</div>
+      <div class="opt" data-why="Fusion does not remove arithmetic: the 40 operators still do their 2 µs each" data-k="B">It halves, because fused kernels do half the arithmetic</div>
+      <div class="opt" data-ok data-k="C">It falls from about 480 µs to about 160 µs: fewer calls, same arithmetic</div>
+      <div class="opt" data-why="The first call is slower, not faster: it pays for capture and compilation" data-k="D">The first call becomes faster than the steady state</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Before: 40 x (10 + 2) = 480 µs. After: 8 x 10 + 40 x 2 = 160 µs. The overhead was the binder.</div>
+  </div>
+  <aside class="notes"><p>Answer C. If many choose A, ask what the 480 µs is made of. The numbers assume fused kernels do the same arithmetic at the same speed, which is roughly right for small element-wise work.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-2-1" data-auto="lab" data-lab="2.1" data-label="Lab 2.1" data-n="14" data-session="1">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 2.1 · 40 min</div><h2>Eager overhead and a captured graph</h2><p class="lead small">Addition to the entry's lab lines. Find the size below which an operator call is pure overhead, batch small calls into one, capture the box reader as a graph, and compile it where a compiler is available.</p><a class="nb" href="../labs/D2_1.ipynb">D2_1.ipynb</a></div><ul class="checklist"><li>Time one operator at twelve sizes and find the overhead floor <span class="min">8 min</span></li><li>Batch many small calls into one <span class="min">7 min</span></li><li>Capture the box reader as a graph and list its operators <span class="min">8 min</span></li><li>Compile, then time the first call and the steady state <span class="min">10 min</span></li><li>Name the regime of each measurement <span class="min">7 min</span></li><li class="stretch">✱ Stretch: Count the graph breaks when a Python condition depends on a tensor value</li></ul></div>
+  <aside class="notes"><p>AI-tutor. On a loaded machine the overhead floor moves between runs: ask participants to note what else was running. On Windows the compile step reports that no C++ compiler was found and uses aot_eager: that is expected, and the run log records the backend. On Colab the default backend compiles in tens of seconds the first time. Debrief: where did the time of an addition start to grow with n, and was the compiled box reader faster at batch 1?</p></aside>
+</section>
+
+<!-- ======================= SESSION 2 ======================= -->
+<section class="slide section" id="s2" data-auto="section" data-session="2" data-label="Session 2" data-minutes="1" data-n="15">
+  <div class="kicker">Session 2</div>
+  <h1>Training memory</h1>
+  <ul class="bullets outcomes"><li>Budget the memory of weights, gradients and optimiser state</li><li>Budget the activations saved for the backward pass</li><li>Measure peak memory at three batch sizes and explain each gap</li></ul>
+  <div class="sess-no">02</div>
+</section>
+
+<section class="slide" id="four-terms" data-lo="LO3" data-label="Four terms" data-minutes="3" data-n="16" data-session="2">
+  <div class="kicker">Training memory</div>
+  <h2>Training memory has four terms, and only one of them grows with the batch</h2>
+  <div class="cols cols-4 gap-s">
+    <div class="card c-navy"><h4>Weights</h4><p class="small mb0">Parameters x bytes per number.</p></div>
+    <div class="card c-teal"><h4>Gradients</h4><p class="small mb0">One per parameter, made in the backward pass.</p></div>
+    <div class="card c-cyan"><h4>Optimiser state</h4><p class="small mb0">Zero to two numbers per parameter.</p></div>
+    <div class="card c-coral"><h4>Activations</h4><p class="small mb0">What autograd keeps, per sample, times the batch.</p></div>
+  </div>
+  <div class="callout note mt"><b>And the framework.</b> Workspace for kernels, the allocator's cache, the runtime itself: measured, not budgeted.</div>
+  <aside class="notes"><p>The first three terms are fixed by the model and the optimiser; the fourth scales with batch and input size. That is why "use a smaller batch" is the first answer to running out of memory, and why it is not free (session 3).</p></aside>
+</section>
+
+<section class="slide" id="recap-loading-memory" data-lo="LO3" data-label="Recap" data-minutes="2" data-n="17" data-session="2">
+  <div class="kicker">Recap from FND-PRG-105</div>
+  <h2>Loading a model needs its parameters times the bytes per number; training needs much more</h2>
+  <div class="cols cols-2">
+    <div class="stat center"><div class="big">4 x P</div><div class="lbl">bytes to hold P float32 weights for inference</div></div>
+    <div class="stat center"><div class="big">16 x P + A</div><div class="lbl">float32 training with Adam: weights, gradients, two optimiser numbers, plus activations A</div></div>
+  </div>
+  <aside class="notes"><p>Participants met the first formula in FND-PRG-105 when loading models. This course adds the other terms. 16 bytes per parameter is the float32 Adam figure; mixed precision with float32 master weights changes the split but not much the total of the static terms.</p></aside>
+</section>
+
+<section class="slide" id="optimiser-state" data-lo="LO3" data-label="Optimisers" data-minutes="3" data-n="18" data-session="2">
+  <div class="kicker">Optimiser state</div>
+  <h2>The optimiser you choose sets how many extra numbers each parameter carries</h2>
+  <table class="t small">
+    <tr><th>Optimiser</th><th class="num">Numbers per parameter</th><th class="num">10 M parameters, float32</th></tr>
+    <tr><td>Plain gradient descent</td><td class="num">0</td><td class="num">0 MB</td></tr>
+    <tr><td>With momentum</td><td class="num">1</td><td class="num">40 MB</td></tr>
+    <tr class="hl"><td>Adam</td><td class="num">2</td><td class="num">80 MB</td></tr>
+  </table>
+  <p class="small mt">Adam keeps a running mean of the gradient and of its square. Its state appears at the first step, not when the optimiser is created.</p>
+  <aside class="notes"><p>The last sentence catches people measuring memory right after creating the optimiser and seeing nothing. The stretch item of Lab 2.2 measures the three optimisers on the box reader.</p></aside>
+</section>
+
+<section class="slide" id="what-is-saved" data-lo="LO3" data-label="What is saved" data-minutes="3" data-n="19" data-session="2">
+  <div class="kicker">Activations</div>
+  <h2>Each layer keeps what its own gradient formula needs</h2>
+  <table class="t small">
+    <tr><th>Layer</th><th>Keeps for the backward pass</th></tr>
+    <tr><td>Convolution, linear</td><td>its input, for the weight gradient</td></tr>
+    <tr><td>ReLU</td><td>its output, to know where it was positive</td></tr>
+    <tr><td>Max-pooling</td><td>its output and the position of each maximum (8-byte integers)</td></tr>
+    <tr><td>Softmax with cross-entropy</td><td>the probabilities</td></tr>
+    <tr><td>Batch normalisation</td><td>its input and per-channel statistics</td></tr>
+  </table>
+  <p class="small mt">A tensor kept by two layers (a ReLU's output that is the next convolution's input) is stored once.</p>
+  <aside class="notes"><p>Lab 1.4 counted these with saved_tensors_hooks; Lab 2.2 asks for the same count as a formula, AI-off. The integer positions surprise people: they are as many as the pooled outputs and twice the bytes each.</p></aside>
+</section>
+
+<section class="slide" id="activations-dominate" data-lo="LO3" data-label="Scale" data-minutes="3" data-n="20" data-session="2">
+  <div class="kicker">Which term dominates</div>
+  <h2>For a convolutional network the activations usually dwarf the weights</h2>
+  <div class="cols cols-2">
+    <div class="card c-navy"><h4>A parallel example</h4><p class="small mb0">A first convolution with 32 channels on 128 x 128 images keeps 32 x 128 x 128 x 4 bytes = 2 MB per image for its ReLU alone. At batch 64 that is 128 MB, from a layer with under 1,000 weights.</p></div>
+    <ul class="bullets">
+      <li>Activations scale with batch x image area x channels.</li>
+      <li>Weights scale with channels squared and do not see the image size.</li>
+      <li>Early layers at full resolution are the expensive ones.</li>
+    </ul>
+  </div>
+  <aside class="notes"><p>Transformers are different: their activations scale with sequence length (and, for attention scores, with its square), which is why DEV-LLM courses care about sequence length. Keep the box reader's own numbers for the lab.</p></aside>
+</section>
+
+<section class="slide" id="peak-in-backward" data-lo="LO3" data-label="The peak" data-minutes="3" data-n="21" data-session="2">
+  <div class="kicker">When the peak happens</div>
+  <h2>The peak comes early in the backward pass, when activations and their gradients coexist</h2>
+  <div class="bars">
+    <div class="row"><span>start of step</span><div class="bar c-navy" style="--w:33%"></div><span class="val">160 MB</span></div>
+    <div class="row"><span>end of forward</span><div class="bar c-teal" style="--w:87%"></div><span class="val">416 MB</span></div>
+    <div class="row"><span>early backward</span><div class="bar c-coral" style="--w:100%"></div><span class="val">480 MB</span></div>
+    <div class="row"><span>after the step</span><div class="bar c-cyan" style="--w:33%"></div><span class="val">160 MB</span></div>
+  </div>
+  <p class="small mt">Parallel example: 10 M parameters with Adam (160 MB) and 2 MB of saved activations per sample at batch 128.</p>
+  <aside class="notes"><p>Illustrative figures. During the backward pass the gradient of an activation has the activation's size; while the largest layer's backward runs, both exist with most saved activations still held. The step starts and ends at 160 MB when, as in the labs, zero_grad is called just before backward: the 40 MB of weight gradients from the previous step are held through the forward pass. Called before the forward (it sets the gradients to None by default), it lowers the floor to 120 MB. This is the gap Lab 2.2 asks participants to explain.</p></aside>
+</section>
+
+<section class="slide" id="batch-from-limit" data-lo="LO3" data-label="Batch size" data-minutes="3" data-n="22" data-session="2">
+  <div class="kicker">From a budget to a batch size</div>
+  <h2>Peak memory is a straight line in the batch: the slope is the cost of one more sample</h2>
+  <div class="stat center"><div class="big">peak ≈ static + b x per-sample</div><div class="lbl">measure at three batch sizes, fit the line, read both numbers</div></div>
+  <ul class="bullets mt">
+    <li>Largest batch under a limit L: (L - static) / per-sample, minus headroom.</li>
+    <li>The measured slope is larger than the saved activations per sample: it includes the backward working set.</li>
+  </ul>
+  <aside class="notes"><p>Three points are enough to see whether the line is straight; if it is not, something else grows with the batch (a cache, a buffer). With the parallel example and a 1 GB limit: (1,024 - 160) / 2.5 MB per sample measured is about 345, before headroom.</p></aside>
+</section>
+
+<section class="slide" id="measure-memory" data-lo="LO3" data-label="Measuring" data-minutes="3" data-n="23" data-session="2">
+  <div class="kicker">How to measure</div>
+  <h2>Measure what the framework allocates, not what the operating system reports</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-navy"><h4>On a GPU</h4><p class="small mb0">The allocator's peak counter after a reset; reserved memory is larger than allocated.</p></div>
+    <div class="card c-teal"><h4>On a processor</h4><p class="small mb0">The process size includes the runtime and libraries; the profiler's memory option or a tensor meter counts tensors.</p></div>
+    <div class="card c-coral"><h4>In this course</h4><p class="small mb0"><code>U.MemoryMeter</code> follows every tensor made and freed, and can enforce a limit.</p></div>
+  </div>
+  <aside class="notes"><p>On a GPU: torch.cuda.reset_peak_memory_stats(), run the step, then torch.cuda.max_memory_allocated(). The course meter is a dispatch-mode tracker written for these labs: it gives the same numbers on every laptop, which is why Lab 2.3 uses it as the device's limit. On a GPU the allocator's counters are the real thing, and the reserved figure is what other processes cannot use.</p></aside>
+</section>
+
+<section class="slide" id="budget-worked" data-lo="LO3" data-label="Worked budget" data-minutes="4" data-n="24" data-session="2">
+  <div class="kicker">A worked budget</div>
+  <h2>Write the budget as a table, then compare it with one measured step</h2>
+  <table class="t small">
+    <tr><th>Parallel example: 10 M parameters, Adam, batch 128</th><th class="num">MB</th></tr>
+    <tr><td>Weights, float32</td><td class="num">40</td></tr>
+    <tr><td>Gradients</td><td class="num">40</td></tr>
+    <tr><td>Optimiser state, two numbers per parameter</td><td class="num">80</td></tr>
+    <tr class="hl"><td>Saved activations, 2 MB per sample</td><td class="num">256</td></tr>
+    <tr><td>Budget</td><td class="num">416</td></tr>
+  </table>
+  <p class="small mt">The measured peak will be higher; the difference is what the budget left out, and it should be explained, not ignored.</p>
+  <aside class="notes"><p>Same figures as the peak slide, so the room sees where 416 comes from. In Lab 2.2 participants write this table for the box reader with their own numbers, AI-off, then measure three batch sizes.</p></aside>
+</section>
+
+<section class="slide" id="allocator-headroom" data-lo="LO3" data-label="Headroom" data-minutes="2" data-n="25" data-session="2">
+  <div class="kicker">The allocator</div>
+  <h2>Leave headroom: allocators cache and fragment memory</h2>
+  <ul class="bullets">
+    <li>A caching allocator keeps freed blocks for reuse, so reserved memory exceeds what tensors use.</li>
+    <li>Blocks of awkward sizes leave gaps no new tensor fits: the run fails before the sum reaches the limit.</li>
+    <li>Plan for the measured peak plus a margin, not the budget.</li>
+  </ul>
+  <aside class="notes"><p>Keep it short: the lesson is the margin. On a shared GPU (a free notebook GPU) another process or a previous cell can hold memory too; restart the runtime before measuring.</p></aside>
+</section>
+
+<section class="slide" id="memory-levers" data-lo="LO3" data-label="Levers" data-minutes="2" data-n="26" data-session="2">
+  <div class="kicker">The menu</div>
+  <h2>Every way to cut training memory attacks one of the four terms</h2>
+  <div class="cols cols-2">
+    <ul class="bullets">
+      <li><b>Activations:</b> smaller micro-batches, mixed precision, checkpointing.</li>
+      <li><b>Optimiser state:</b> a lighter optimiser or lower-precision state.</li>
+    </ul>
+    <ul class="bullets">
+      <li><b>Weights and gradients:</b> lower precision, or spread over devices.</li>
+      <li><b>Everything:</b> move to a target with more memory.</li>
+    </ul>
+  </div>
+  <aside class="notes"><p>Spreading a model over several devices (sharding, offloading) is beyond one machine: name it and move on; later DEV-INF courses treat it. Session 3 takes the two activation levers the entry names.</p></aside>
+</section>
+
+<section class="slide" id="check-memory" data-lo="LO3" data-label="Checkpoint" data-minutes="3" data-n="27" data-session="2">
+  <div class="kicker">Checkpoint</div>
+  <h2>What is the training budget?</h2>
+  <div class="quiz" data-type="single" data-lo="LO3" data-id="check-memory-q1">
+    <p class="lead">A network of 5 million parameters is trained with Adam in float32 at batch 32. It saves 1.5 MB of activations per sample. Counting weights, gradients, optimiser state and saved activations, what is its budget?</p>
+    <div class="opts">
+      <div class="opt" data-ok data-k="A">128 MB</div>
+      <div class="opt" data-why="Leaves out Adam's two numbers per parameter (40 MB)" data-k="B">88 MB</div>
+      <div class="opt" data-why="Counts only the weights and the activations, as for inference with saved activations" data-k="C">68 MB</div>
+      <div class="opt" data-why="Counts the activations twice; a tensor kept for the backward pass is stored once" data-k="D">176 MB</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> 5 M x 4 bytes x (1 + 1 + 2) = 80 MB, plus 32 x 1.5 MB = 48 MB: 128 MB, before the backward working set.</div>
+  </div>
+  <aside class="notes"><p>Answer A. Ask what the measured peak would add (the gradients of activations during the backward pass) and whether 128 MB fits a 128 MB limit (no: headroom).</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-2-2" data-auto="lab" data-lab="2.2" data-label="Lab 2.2" data-n="28" data-session="2">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 2.2 · 40 min</div><h2>A memory budget by hand, then measured</h2><p class="lead small">Addition to the entry's lab lines. Write the training memory budget of the box reader by hand, measure peak memory at three batch sizes, and read the activation cost per box from the slope.</p><a class="nb" href="../labs/D2_2.ipynb">D2_2.ipynb</a></div><ul class="checklist"><li>Budget weights, gradients and optimiser state (AI-off: first attempt) <span class="min">8 min</span></li><li>Budget saved activations layer by layer (AI-off: first attempt) <span class="min">10 min</span></li><li>Measure peak memory at three batch sizes <span class="min">8 min</span></li><li>Fit peak memory against batch size and read the slope <span class="min">7 min</span></li><li>Explain each gap between budget and measurement <span class="min">7 min</span></li><li class="stretch">✱ Stretch: Compare the peak with plain gradient descent, with momentum and with Adam</li></ul></div>
+  <aside class="notes"><p>Tasks 1 and 2 are AI-off: twelve-odd minutes with assistants closed, then compare with the table and with autograd's own count printed by the next cell. Expect the pooling positions to be missed by most: that is the 8-byte integers. Debrief in session 3: the measured slope is larger than the saved bytes per box; ask why before saying it.</p></aside>
+</section>
+
+<!-- ======================= SESSION 3 ======================= -->
+<section class="slide section" id="s3" data-auto="section" data-session="3" data-label="Session 3" data-minutes="1" data-n="29">
+  <div class="kicker">Session 3</div>
+  <h1>Mixed precision and activation checkpointing</h1>
+  <ul class="bullets outcomes"><li>Apply mixed precision and measure memory, time and loss</li><li>Apply activation checkpointing and choose where to cut the segments</li><li>Fit a training run under a fixed memory limit with a run log to prove it</li></ul>
+  <div class="sess-no">03</div>
+</section>
+
+<section class="slide" id="debrief-2-2" data-lo="LO3" data-label="Debrief" data-minutes="2" data-n="30" data-session="3">
+  <div class="kicker">Debrief of Lab 2.2</div>
+  <h2>Your budget matched what autograd saves; the peak was higher, and that gap is the backward pass</h2>
+  <ul class="bullets">
+    <li>The slope per box was above the saved bytes per box: gradients of activations exist during the backward pass.</li>
+    <li>The intercept was above weights plus Adam's state: the weight gradients are made inside the step.</li>
+    <li>Most first budgets missed the pooling positions.</li>
+  </ul>
+  <aside class="notes"><p>Ask for two or three ratios of measured slope to saved bytes per box from the room; they should agree closely, because the meter counts tensors and does not depend on the laptop. If someone's differs much, check whether they cloned the input batch (the Day 1 slice trap).</p></aside>
+</section>
+
+<section class="slide" id="training-formats" data-lo="LO3" data-label="Formats" data-minutes="3" data-n="31" data-session="3">
+  <div class="kicker">Formats for training</div>
+  <h2>Half precision halves the bytes; float16 also shrinks the range, bfloat16 keeps it</h2>
+  <table class="t small">
+    <tr><th>Format</th><th class="num">Exponent bits</th><th class="num">Fraction bits</th><th class="num">Largest value</th></tr>
+    <tr><td>float32</td><td class="num">8</td><td class="num">23</td><td class="num">3.4 x 10³⁸</td></tr>
+    <tr><td>float16</td><td class="num">5</td><td class="num">10</td><td class="num">65,504</td></tr>
+    <tr><td>bfloat16</td><td class="num">8</td><td class="num">7</td><td class="num">3.4 x 10³⁸</td></tr>
+  </table>
+  <p class="small mt">float16 keeps more digits but cannot hold very small or very large numbers; bfloat16 keeps float32's range with fewer digits.</p>
+  <aside class="notes"><p>Day 3 returns to formats for inference (int8 and below). Here the question is training: gradients can be tiny, and float16's smallest normal number is about 6 x 10⁻⁵, which is where loss scaling comes from.</p></aside>
+</section>
+
+<section class="slide" id="autocast" data-lo="LO3" data-label="Autocast" data-minutes="3" data-n="32" data-session="3">
+  <div class="kicker">Mixed precision</div>
+  <h2>Autocast runs the heavy operators in half precision and keeps the sensitive ones in float32</h2>
+  <pre class="code s" data-file="python · a parallel example: a two-layer network"><code class="language-python">net = torch.nn.Sequential(torch.nn.Linear(<span class="hljs-number">512</span>, <span class="hljs-number">256</span>), torch.nn.ReLU(), torch.nn.Linear(<span class="hljs-number">256</span>, <span class="hljs-number">10</span>))
+<span class="hljs-keyword">with</span> torch.autocast(<span class="hljs-string">&quot;cpu&quot;</span>, dtype=torch.bfloat16):   <span class="hljs-comment"># &quot;cuda&quot; with float16 or bfloat16 on a GPU</span>
+    out = net(x)                                      <span class="hljs-comment"># linear layers run in bfloat16</span>
+loss = F.cross_entropy(out.<span class="hljs-built_in">float</span>(), y)               <span class="hljs-comment"># the loss in float32</span>
+loss.backward()                                       <span class="hljs-comment"># weights and their gradients stay float32</span></code></pre>
+  <ul class="bullets mt">
+    <li>Saved activations of the half-precision operators take two bytes, not four.</li>
+    <li>Weights stay in float32 (the master copy); the optimiser updates them in float32.</li>
+  </ul>
+  <aside class="notes"><p>Source: the automatic mixed precision documentation (float16 or bfloat16 on CUDA, bfloat16 on the processor). Autocast keeps a list of which operators run in low precision; reductions and losses stay in float32. Lab 2.3 uses exactly this on the wide box reader.</p></aside>
+</section>
+
+<section class="slide" id="loss-scaling" data-lo="LO3" data-label="Loss scaling" data-minutes="3" data-n="33" data-session="3">
+  <div class="kicker">float16 and small gradients</div>
+  <h2>Scaling the loss keeps small float16 gradients from becoming zero</h2>
+  <div class="flow">
+    <div class="step c-navy"><b>Multiply</b>the loss by a large factor S</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Backward</b>gradients are S times larger: no underflow</div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Divide</b>by S before the update; skip a step on overflow</div>
+  </div>
+  <ul class="bullets mt">
+    <li>A gradient scaler adjusts S during training.</li>
+    <li>bfloat16 has float32's range and usually needs no scaling.</li>
+  </ul>
+  <aside class="notes"><p>Source: Micikevicius and others, Mixed Precision Training (ICLR 2018, arXiv 1710.03740): float16 storage, float32 master weights and loss scaling, with nearly half the memory. In PyTorch the scaler is torch.amp.GradScaler. The lab uses bfloat16 on the processor, so it needs no scaler.</p></aside>
+</section>
+
+<section class="slide" id="precision-price" data-lo="LO3" data-label="The price" data-minutes="3" data-n="34" data-session="3">
+  <div class="kicker">Speed depends on the target</div>
+  <h2>Mixed precision is faster only where the target has fast half-precision units</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>A GPU with half-precision units</h4><p class="small mb0">Matrix units run float16 and bfloat16 several times faster than float32, and half the bytes move: usually faster and smaller.</p></div>
+    <div class="card c-coral"><h4>A processor without them</h4><p class="small mb0">The operators may convert and run slower paths: smaller, and possibly much slower. Measure before choosing.</p></div>
+  </div>
+  <div class="callout note mt"><b>Accuracy.</b> Usually unchanged with bfloat16 or a loss scaler; check the loss curve against float32 on a short run.</div>
+  <aside class="notes"><p>Do not quote the lab's factor before the lab: participants measure it on their own laptop in task 3 and compare in the debrief. On Colab's GPU the same cell is the opposite story, which is exactly the point of the capstone's two targets.</p></aside>
+</section>
+
+<section class="slide" id="checkpointing-idea" data-lo="LO3" data-label="Checkpointing" data-minutes="3" data-n="35" data-session="3">
+  <div class="kicker">Activation checkpointing</div>
+  <h2>Checkpointing keeps only a segment's input and recomputes the rest during the backward pass</h2>
+  <div class="cols cols-2">
+    <ul class="bullets">
+      <li>It trades compute for memory: about one extra forward pass, so a step costs about a third more.</li>
+      <li>With n layers cut into √n segments, the memory for activations grows like √n instead of n.</li>
+    </ul>
+    <div class="stat center"><div class="big">≈ 4 / 3</div><div class="lbl">time of a step with one extra forward (forward 1, backward 2, recompute 1)</div></div>
+  </div>
+  <aside class="notes"><p>Sources: the activation checkpointing documentation ("trades compute for memory"; use_reentrant=False recommended) and Chen and others, Training Deep Nets with Sublinear Memory Cost (arXiv 1604.06174). The one-third figure follows from Day 1's "backward is about twice forward".</p></aside>
+</section>
+
+<section class="slide" id="where-to-cut" data-lo="LO3" data-label="Where to cut" data-minutes="3" data-n="36" data-session="3">
+  <div class="kicker">Segment size</div>
+  <h2>During the backward pass a segment is rebuilt whole, so the largest segment sets the peak</h2>
+  <div class="cols cols-2">
+    <div class="card c-navy"><h4>A parallel example</h4><p class="small mb0">Four layers keep 8, 4, 2 and 1 MB per sample. One segment over all four: during the backward pass all 15 MB come back at once, plus their gradients. Four segments: at most 8 MB is rebuilt at a time.</p></div>
+    <ul class="bullets">
+      <li>Cut where activations are largest.</li>
+      <li>Too fine a cut stores many segment inputs; too coarse a cut barely lowers the peak.</li>
+    </ul>
+  </div>
+  <aside class="notes"><p>This is the trap of Lab 2.3: checkpointing the whole feature extractor as one segment hardly moves the peak. Let them discover it; the lab text names it only after they have measured.</p></aside>
+</section>
+
+<section class="slide" id="checkpoint-code" data-lo="LO3" data-label="In code" data-minutes="2" data-n="37" data-session="3">
+  <div class="kicker">In code</div>
+  <h2>Wrap each segment in a checkpoint call; the result is the same, the memory is not</h2>
+  <pre class="code s" data-file="python · a parallel example"><code class="language-python"><span class="hljs-keyword">from</span> torch.utils.checkpoint <span class="hljs-keyword">import</span> checkpoint
+
+<span class="hljs-keyword">def</span> <span class="hljs-title function_">forward</span>(<span class="hljs-params">x</span>):
+    h = checkpoint(block_a, x, use_reentrant=<span class="hljs-literal">False</span>)
+    h = checkpoint(block_b, h, use_reentrant=<span class="hljs-literal">False</span>)
+    <span class="hljs-keyword">return</span> head(h)                     <span class="hljs-comment"># small: no checkpoint</span></code></pre>
+  <aside class="notes"><p>Check equality of outputs with and without checkpointing on a small batch first: the lab does this. Random layers (dropout) are replayed with the same random state by default.</p></aside>
+</section>
+
+<section class="slide" id="accumulation" data-lo="LO3" data-label="Accumulation" data-minutes="2" data-n="38" data-session="3">
+  <div class="kicker">The other activation lever</div>
+  <h2>Gradient accumulation keeps the effective batch and shrinks the peak</h2>
+  <ul class="bullets">
+    <li>Run k micro-batches, call backward on each loss divided by k, then step once.</li>
+    <li>The peak follows the micro-batch; the gradient is the same as the full batch's (batch normalisation aside).</li>
+    <li>The price: k smaller calls use the machine less well.</li>
+  </ul>
+  <aside class="notes"><p>The entry asks for mixed precision and checkpointing; accumulation is the stretch item of Lab 2.3 so participants can compare a third lever. Batch normalisation computes statistics per micro-batch, so its result changes slightly.</p></aside>
+</section>
+
+<section class="slide" id="choose-lever" data-lo="LO3" data-label="Choosing" data-minutes="2" data-n="39" data-session="3">
+  <div class="kicker">Choosing a lever</div>
+  <h2>Each lever saves a different term at a different price</h2>
+  <table class="t small">
+    <tr><th>Lever</th><th>Saves</th><th>Costs</th></tr>
+    <tr><td>Mixed precision</td><td>about half the activations</td><td>time that depends on the target; a scaler with float16</td></tr>
+    <tr><td>Checkpointing</td><td>activations inside segments</td><td>about one extra forward pass</td></tr>
+    <tr><td>Accumulation</td><td>activations, by the micro-batch</td><td>smaller, less efficient calls</td></tr>
+    <tr><td>Lighter optimiser</td><td>one or two numbers per parameter</td><td>possibly slower convergence</td></tr>
+  </table>
+  <aside class="notes"><p>The decision is a budget question: which term is largest, and which price can the run afford? On a GPU with half-precision units, mixed precision is usually first; on a processor without them, checkpointing or accumulation may be cheaper in time.</p></aside>
+</section>
+
+<section class="slide" id="check-precision" data-lo="LO3" data-label="Checkpoint" data-minutes="3" data-n="40" data-session="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>Why did the float16 run stop learning?</h2>
+  <div class="quiz" data-type="single" data-lo="LO3" data-id="check-precision-q1">
+    <p class="lead">A run in float16 on a GPU shows many gradients of exactly zero in the early layers, and its loss stops falling; the same run in float32 trains. What is the first fix?</p>
+    <div class="opts">
+      <div class="opt" data-why="Checkpointing changes memory, not the numbers: the recomputed values are the same float16 values" data-k="A">Checkpoint the early layers</div>
+      <div class="opt" data-why="A larger learning rate multiplies a gradient that is already zero" data-k="B">Raise the learning rate</div>
+      <div class="opt" data-why="The optimiser is not the cause: the gradients reaching it are already zero" data-k="C">Switch the optimiser to plain gradient descent</div>
+      <div class="opt" data-ok data-k="D">Scale the loss before the backward pass with a gradient scaler, or train in bfloat16</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Small gradients fall below float16's range and become zero. Scaling the loss lifts them into range; bfloat16 has float32's range.</div>
+  </div>
+  <aside class="notes"><p>Answer D. Mention that the scaler also skips steps whose gradients overflow, so a few skipped steps at the start are normal.</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-2-3" data-auto="lab" data-lab="2.3" data-label="Lab 2.3" data-n="41" data-session="3">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 2.3 · 45 min</div><h2>Fit a training run into a fixed memory limit</h2><p class="lead small">From the entry's lab lines: the wide box reader runs out of a 140 MiB limit at batch 256; budget it, apply mixed precision and checkpointing, and train under the limit with a run log.</p><a class="nb" href="../labs/D2_3.ipynb">D2_3.ipynb</a></div><ul class="checklist"><li>Run the target configuration and read the out-of-memory report <span class="min">5 min</span></li><li>Budget table: which term to cut (AI-off: first attempt) <span class="min">8 min</span></li><li>Mixed precision: measure peak, time and loss <span class="min">10 min</span></li><li>Checkpoint the convolution blocks and measure again <span class="min">10 min</span></li><li>Train under the limit and save the run log <span class="min">12 min</span></li><li class="stretch">✱ Stretch: Keep an effective batch of 256 with gradient accumulation at batch 64 and compare the peak</li></ul></div>
+  <aside class="notes"><p>Graded lab. Task 2 is AI-off: eight minutes, assistants closed. The graded evidence is the participant's own artifacts/lab2_3_run_log.json (budget table, the four configurations, the choice and every step under the limit) and one sentence on the price of the choice; the trainer asks each participant why their choice fits and what it cost on their machine. A run log that records a fallback earns no mark for that step. Expect bfloat16 on a laptop processor to be much slower per step: that is a finding, not a fault. On Colab the lab still runs on the processor, by design.</p></aside>
+</section>
+
+<!-- ======================= SESSION 4 ======================= -->
+<section class="slide section" id="s4" data-auto="section" data-session="4" data-label="Session 4" data-minutes="1" data-n="42">
+  <div class="kicker">Session 4</div>
+  <h1>Input pipelines and data loading</h1>
+  <ul class="bullets outcomes"><li>Measure how much of a step waits for data</li><li>Remove per-item work by decoding once and transforming whole batches</li><li>Add worker processes and prefetching and find where they stop helping</li></ul>
+  <div class="sess-no">04</div>
+</section>
+
+<section class="slide" id="debrief-2-3" data-lo="LO3" data-label="Debrief" data-minutes="2" data-n="43" data-session="4">
+  <div class="kicker">Debrief of Lab 2.3</div>
+  <h2>Only the two levers together fitted, and each had a price you measured</h2>
+  <ul class="bullets">
+    <li>Checkpointing alone barely moved the peak until the segments were small.</li>
+    <li>Mixed precision cut the activations but changed the step time, by a factor that depends on the machine.</li>
+    <li>The run log proves the limit held, step by step; it does not prove the final accuracy.</li>
+  </ul>
+  <aside class="notes"><p>Collect two or three step-time ratios (bfloat16 over float32) from different laptops: they will differ a lot, while the peaks will agree. That contrast is the lesson: memory is a property of the program, time is a property of the program on a machine.</p></aside>
+</section>
+
+<section class="slide" id="pipeline-stages" data-lo="LO2" data-label="The pipeline" data-minutes="3" data-n="44" data-session="4">
+  <div class="kicker">Input pipelines</div>
+  <h2>Every batch passes five stages before the model sees it, and any of them can bind</h2>
+  <div class="flow">
+    <div class="step c-navy"><b>Read</b>storage or network</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Decode</b>image or text format</div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Transform</b>resize, shift, normalise</div>
+    <div class="arrow">→</div>
+    <div class="step c-coral"><b>Collate</b>items into a batch</div>
+    <div class="arrow">→</div>
+    <div class="step c-purple"><b>Transfer</b>to the device</div>
+  </div>
+  <p class="small mt">While the model waits, the processor or the accelerator is idle: a busy loader with an idle model is Day 1's data binder.</p>
+  <aside class="notes"><p>Ask which stage the box loader of Lab 1.3 spent its time in (decode and transform, in Python, per box). Reading is cheap here because the boxes are in memory; on a network share it would not be.</p></aside>
+</section>
+
+<section class="slide" id="per-item-work" data-lo="LO2" data-label="Per-item work" data-minutes="3" data-n="45" data-session="4">
+  <div class="kicker">Fix one</div>
+  <h2>Work done per item, every epoch, is the first thing to remove</h2>
+  <ul class="bullets">
+    <li><b>Decode once:</b> keep decoded arrays in memory or in a file read without decoding.</li>
+    <li><b>Few large files:</b> one read of a large shard beats thousands of small file opens.</li>
+    <li><b>No Python loops per pixel:</b> an array operation does the same work in one call.</li>
+  </ul>
+  <div class="callout warn mt"><b>Not everything can be cached.</b> Random augmentation must differ per epoch: cache the decoded input, apply the random part later.</div>
+  <aside class="notes"><p>Decoding once trades memory (or disk) for time: for a large dataset, store decoded arrays memory-mapped rather than in RAM. The lab's dataset is small enough to keep in memory.</p></aside>
+</section>
+
+<section class="slide" id="batch-transforms" data-lo="LO2" data-label="Batch transforms" data-minutes="3" data-n="46" data-session="4">
+  <div class="kicker">Fix two</div>
+  <h2>A transform written for the whole batch costs one call instead of one per item</h2>
+  <pre class="code s" data-file="python · a parallel example: random horizontal flips"><code class="language-python"><span class="hljs-keyword">def</span> <span class="hljs-title function_">flip_batch</span>(<span class="hljs-params">x, g</span>):                       <span class="hljs-comment"># x: (batch, channels, height, width)</span>
+    flip = torch.rand(x.shape[<span class="hljs-number">0</span>], generator=g) &lt; <span class="hljs-number">0.5</span>
+    x = x.clone()
+    x[flip] = x[flip].flip(-<span class="hljs-number">1</span>)              <span class="hljs-comment"># one call for all the flipped images</span>
+    <span class="hljs-keyword">return</span> x</code></pre>
+  <p class="small mt">Batch transforms can also run on the accelerator, after the transfer, where they are almost free.</p>
+  <aside class="notes"><p>The lab's transform is a one-pixel shift, which needs padding and a window per box: participants write it themselves, so do not show it here. Flipping is the parallel example.</p></aside>
+</section>
+
+<section class="slide" id="workers-prefetch" data-lo="LO2" data-label="Workers" data-minutes="3" data-n="47" data-session="4">
+  <div class="kicker">Fix three</div>
+  <h2>Worker processes prepare the next batches while the model trains on this one</h2>
+  <table class="t small">
+    <tr><th>Setting</th><th>What it does</th></tr>
+    <tr><td><code>num_workers</code></td><td>processes that load batches; 0 loads in the main process</td></tr>
+    <tr><td><code>prefetch_factor</code></td><td>batches each worker prepares ahead (2 by default)</td></tr>
+    <tr><td><code>persistent_workers</code></td><td>keep workers between epochs instead of starting them again</td></tr>
+    <tr><td><code>pin_memory</code></td><td>page-locked memory for faster copies to a GPU</td></tr>
+  </table>
+  <p class="small mt">On Windows and macOS each worker starts a fresh Python: dataset code must be importable, and a script's main code goes under <code>if __name__ == "__main__":</code>.</p>
+  <aside class="notes"><p>Source: the torch.utils.data documentation (defaults and the Windows note on wrapping the main code and declaring dataset code at top level). The lab helper U.worker_safe does the same job for a script, so the lab runs both as a notebook and as a script.</p></aside>
+</section>
+
+<section class="slide" id="overlap" data-lo="LO1 LO2" data-label="Overlap" data-minutes="3" data-n="48" data-session="4">
+  <div class="kicker">Overlap</div>
+  <h2>With enough workers the step takes the longer of loading and computing, not their sum</h2>
+  <div class="cols cols-2">
+    <div class="stat center"><div class="big">t ≈ max( c , d / w )</div><div class="lbl">c compute per step · d loading per batch in one process · w workers</div></div>
+    <div class="card c-navy"><h4>A parallel example</h4><p class="small mb0">Compute 30 ms, loading 90 ms per batch. No workers: 120 ms. Two workers: max(30, 45) = 45 ms. Three: 30 ms. A fourth adds nothing.</p></div>
+  </div>
+  <aside class="notes"><p>The formula assumes the workers have processors of their own. On a laptop they share cores with the training step, so compute can slow down as workers are added: the lab often shows this.</p></aside>
+</section>
+
+<section class="slide" id="how-many-workers" data-lo="LO2" data-label="How many" data-minutes="3" data-n="49" data-session="4">
+  <div class="kicker">Diminishing returns</div>
+  <h2>Add workers until the model binds, then stop</h2>
+  <ul class="bullets">
+    <li>Each worker costs memory (its own copy of the dataset object) and a start-up time.</li>
+    <li>Moving a batch between processes costs a copy: for cheap items it can exceed the work saved.</li>
+    <li>Workers compete with the training step for the same cores.</li>
+  </ul>
+  <div class="callout tip mt"><b>Rule.</b> Fix the per-item work first; then add workers and measure the data share of the step.</div>
+  <aside class="notes"><p>On a single-board computer with four cores there is little to spare: removing work beats spreading it. On a GPU machine the processor is mostly free, and workers are the usual answer.</p></aside>
+</section>
+
+<section class="slide" id="transfer-stage" data-lo="LO2" data-label="Transfer" data-minutes="3" data-n="50" data-session="4">
+  <div class="kicker">The last stage</div>
+  <h2>On a GPU, copy batches from page-locked memory and let the copy overlap the compute</h2>
+  <pre class="code s" data-file="python · a parallel example"><code class="language-python">loader = DataLoader(ds, batch_size=<span class="hljs-number">128</span>, num_workers=<span class="hljs-number">4</span>, pin_memory=<span class="hljs-literal">True</span>)
+<span class="hljs-keyword">for</span> x, y <span class="hljs-keyword">in</span> loader:
+    x = x.to(<span class="hljs-string">&quot;cuda&quot;</span>, non_blocking=<span class="hljs-literal">True</span>)   <span class="hljs-comment"># the copy can overlap work already queued</span>
+    y = y.to(<span class="hljs-string">&quot;cuda&quot;</span>, non_blocking=<span class="hljs-literal">True</span>)
+    x = augment_on_gpu(x)                 <span class="hljs-comment"># batch transforms after the transfer</span></code></pre>
+  <ul class="bullets mt">
+    <li>Copy compact data (8-bit images) and convert to float on the device: a quarter of the bytes.</li>
+  </ul>
+  <aside class="notes"><p>The labs run on the processor, so this stage does not appear in them; it matters for the capstone's notebook GPU target. The last bullet is the input pipeline's version of "bytes per number" from Day 1.</p></aside>
+</section>
+
+<section class="slide" id="data-share" data-lo="LO2" data-label="Data share" data-minutes="2" data-n="51" data-session="4">
+  <div class="kicker">The metric</div>
+  <h2>Measure the wait for each batch separately from the step, and track its share</h2>
+  <pre class="code s" data-file="python · the pattern"><code class="language-python">t0 = time.perf_counter(); x, y = <span class="hljs-built_in">next</span>(it)
+t1 = time.perf_counter(); train_step(x, y)
+t2 = time.perf_counter()     <span class="hljs-comment"># data share = (t1 - t0) / (t2 - t0)</span></code></pre>
+  <aside class="notes"><p>On a GPU, synchronise before reading t2, or the step time is only the launch time. The profiler's "data" region from Lab 1.3 gives the same split with more detail.</p></aside>
+</section>
+
+<section class="slide" id="pipeline-estimate" data-lo="LO1 LO2" data-label="Worked example" data-minutes="2" data-n="52" data-session="4">
+  <div class="kicker">A worked example</div>
+  <h2>Estimate the pipeline before you buy a faster model</h2>
+  <table class="t small">
+    <tr><th>An image job, one epoch</th><th class="num">Seconds</th></tr>
+    <tr><td>Decode 200,000 images at 4 ms each, one process</td><td class="num">800</td></tr>
+    <tr><td>The model's steps</td><td class="num">300</td></tr>
+    <tr class="hl"><td>Decode with 4 workers, overlapped</td><td class="num">max(300, 200) = 300</td></tr>
+  </table>
+  <p class="small mt">Before the fix the data binds; after it the model binds, and only then is a faster model worth anything.</p>
+  <aside class="notes"><p>Same reasoning as Day 1's estimate sheet. The figures are illustrative. Ask what changes on a board with two cores (two workers: 400 s, data still binds).</p></aside>
+</section>
+
+<section class="slide" id="check-pipeline" data-lo="LO2" data-label="Checkpoint" data-minutes="3" data-n="53" data-session="4">
+  <div class="kicker">Checkpoint</div>
+  <h2>What step time can workers reach?</h2>
+  <div class="quiz" data-type="single" data-lo="LO2" data-id="check-pipeline-q1">
+    <p class="lead">A training step computes for 50 ms. Loading a batch takes 200 ms in the main process. With 4 workers and prefetching, on a machine with cores to spare, what step time do you expect at best?</p>
+    <div class="opts">
+      <div class="opt" data-why="Adds loading and compute as if nothing overlapped; prefetching runs them at the same time" data-k="A">250 ms</div>
+      <div class="opt" data-ok data-k="B">About 50 ms</div>
+      <div class="opt" data-why="Divides the compute by four as well; workers only speed up loading" data-k="C">About 12.5 ms</div>
+      <div class="opt" data-why="Divides the whole step by four; the compute does not run in the workers" data-k="D">About 62 ms</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Four workers deliver a batch every 200 / 4 = 50 ms, overlapped with 50 ms of compute: the step takes max(50, 50) = 50 ms.</div>
+  </div>
+  <aside class="notes"><p>Answer B. Then ask what a fifth worker would change (nothing: the model now binds) and what happens if the machine has no spare cores (compute slows down).</p></aside>
+</section>
+
+<section class="slide lab top" id="lab-2-4" data-auto="lab" data-lab="2.4" data-label="Lab 2.4" data-n="54" data-session="4">
+  <div class="cols cols-2 mid"><div><div class="lab-tag">Lab 2.4 · 40 min</div><h2>Feed the step</h2><p class="lead small">Addition to the entry's lab lines. Measure how long the box reader's training step waits for the supplied box loader, then decode once, transform in batches and add workers, and table the step time after each fix.</p><a class="nb" href="../labs/D2_4.ipynb">D2_4.ipynb</a></div><ul class="checklist"><li>Measure data wait against compute per step <span class="min">8 min</span></li><li>Decode once and cache <span class="min">8 min</span></li><li>Move the transform to the batch <span class="min">8 min</span></li><li>Add worker processes and prefetching <span class="min">8 min</span></li><li>Table the step time and the data share after each fix <span class="min">8 min</span></li><li class="stretch">✱ Stretch: Find the number of workers after which the step time stops falling</li></ul></div>
+  <aside class="notes"><p>AI-tutor. On Windows the first worker start takes a moment; the lab times it separately. Participants who run the lab as a script see U.worker_safe() in task 4: explain that a notebook does not need it. Debrief: which fix gave the largest speed-up, and did the compute time per step change when workers were added?</p></aside>
+</section>
+
+<section class="slide" id="wrap-up" data-label="Wrap-up" data-minutes="2" data-n="55" data-session="4">
+  <div class="kicker">Day 2 · what to keep</div>
+  <h2>Three things to keep from today</h2>
+  <div class="cols cols-3">
+    <div class="card c-teal"><h4>Calls cost</h4><p class="small mb0">Below a size, the fixed cost per call binds: batch, fuse, capture.</p></div>
+    <div class="card c-cyan"><h4>Budget, then cut</h4><p class="small mb0">Four terms; activations grow with the batch; the peak is in the backward pass.</p></div>
+    <div class="card c-coral"><h4>Feed the step</h4><p class="small mb0">Remove per-item work first, then overlap loading with compute.</p></div>
+  </div>
+  <aside class="notes"><p>Ask: which of today's fixes would change the answer of your Lab 1.3 profile report? Most will say the loader. Tomorrow changes the model itself.</p></aside>
+</section>
+
+<section class="slide dark" id="next" data-label="Next" data-minutes="2" data-n="56" data-session="4">
+  <div class="kicker">Before Day 3</div>
+  <h2>Tomorrow: smaller formats, fewer weights, faster kernels and a benchmark you can defend</h2>
+  <ul class="bullets">
+    <li>Self-study module M2 (60 minutes): memory and roofline calculators, with an auto-grader.</li>
+    <li>Keep <code>labs/artifacts/lab2_3_run_log.json</code> and your budget table: they are graded.</li>
+    <li>Day 3 starts from the trained box reader; nothing to prepare.</li>
+  </ul>
+  <aside class="notes"><p>Module M2 is part of the graded labs and modules weight. Its grader checks properties of the participant's functions against values computed at run time; there is no answer file in the repository.</p></aside>
+</section>
+</div>
+<script type="application/json" id="academy-data">{"v":1,"engine":"1.0.0","build":{"at":"2026-12-08T22:25:38Z","version":"2027.1.0","commit":"6c5328c"},"course":{"id":"dev-inf-201","code":"DEV-INF-201","title":"Machine Learning Systems on One Machine","track":"ai-engineering","lang":"en","dir":"ltr","url":"https://sdaiaacademy.github.io/dev-inf-201/","repo":"SDAIAAcademy/dev-inf-201","home":"../index.html"},"deck":{"id":"day2","kind":"day","day":2,"label":"Day 2","title":"Frameworks and training","prev":"day1.html","next":"day3.html","md":"day2.md","alt":{}},"sessions":[{"n":1,"label":"Session 1","title":"Eager execution, graph capture and compilation","slide":"s1","outcomes":["Measure the fixed cost of one eager operator call","Capture a model as a graph and list its operators","Measure the first-call cost and the steady-state effect of compilation"],"minutes":75,"lab":{"id":"2.1","title":"Eager overhead and a captured graph","minutes":40,"href":"../labs/D2_1.ipynb"}},{"n":2,"label":"Session 2","title":"Training memory","slide":"s2","outcomes":["Budget the memory of weights, gradients and optimiser state","Budget the activations saved for the backward pass","Measure peak memory at three batch sizes and explain each gap"],"minutes":75,"lab":{"id":"2.2","title":"A memory budget by hand, then measured","minutes":40,"href":"../labs/D2_2.ipynb"}},{"n":3,"label":"Session 3","title":"Mixed precision and activation checkpointing","slide":"s3","outcomes":["Apply mixed precision and measure memory, time and loss","Apply activation checkpointing and choose where to cut the segments","Fit a training run under a fixed memory limit with a run log to prove it"],"minutes":75,"lab":{"id":"2.3","title":"Fit a training run into a fixed memory limit","minutes":45,"href":"../labs/D2_3.ipynb"}},{"n":4,"label":"Session 4","title":"Input pipelines and data loading","slide":"s4","outcomes":["Measure how much of a step waits for data","Remove per-item work by decoding once and transforming whole batches","Add worker processes and prefetching and find where they stop helping"],"minutes":75,"lab":{"id":"2.4","title":"Feed the step","minutes":40,"href":"../labs/D2_4.ipynb"}}],"slides":[{"id":"title","n":1,"title":"Frameworks and training","kind":"title","session":0,"hash":"dc7a4857","md":"#### [day2#title] Frameworks and training\n\n*SDAIA Academy · Machine Learning Systems on One Machine*\n\nDay 2: Overhead, memory, precision and the input pipeline of one training run\n\nAI Engineering Track · 4 teaching days + capstone day · 4 sessions · 4 labs · DEV-INF-201","notes":"Welcome back. Yesterday ended with a profile in which the box reader's step waited for its loader. Today keeps the model and looks at the framework around it: the cost of each call, the memory of a training step, and the loader. Ask one participant to read the gap sentence of their Lab 1.3 report: it sets up session 4.","minutes":2,"lo":[]},{"id":"day1-recap","n":2,"title":"Yesterday we estimated, then measured; today we change what the framework does","kind":"content","session":0,"hash":"b958f67c","md":"#### [day2#day1-recap] Yesterday we estimated, then measured; today we change what the framework does\n\n*From Day 1*\n\n- **Fit, then bound.** Memory decides where a model runs; the roofline gives the floor of its time.\n- **Name the binder.** Data, algorithm or machine: only one of them is worth fixing first.\n- **A step is operators.** Each call is dispatched, each backward costs about twice its forward, and autograd keeps activations.\n\n> **Today.** The cost of a call, the memory of a step, two ways to cut it, and the loader that feeds it.","notes":"Two minutes. The third card is the bridge: Lab 1.4 counted what autograd keeps; session 2 turns that count into a budget and session 3 cuts it.","minutes":2,"lo":[]},{"id":"agenda","n":3,"title":"Frameworks and training","kind":"content","session":0,"hash":"9adaf814","md":"#### [day2#agenda] Frameworks and training\n\n*Today*\n\n- **Session 1 · Eager execution, graph capture and compilation**: Each eager call pays a fixed cost; capturing a graph and compiling it removes some of that cost and fuses work\n- **Session 2 · Training memory**: Weights, gradients, optimiser state and saved activations: a budget by hand, then measured\n- **Session 3 · Mixed precision and activation checkpointing**: Two ways to cut activation memory, each with a price in time or accuracy\n- **Session 4 · Input pipelines and data loading**: A step waits for data more often than people think; decode once, transform in batches, load in parallel","notes":"","minutes":1,"lo":[]},{"id":"s1","n":4,"title":"Eager execution, graph capture and compilation","kind":"section","session":1,"hash":"97305dd9","md":"#### [day2#s1] Eager execution, graph capture and compilation\n\n*Session 1*\n\n- Measure the fixed cost of one eager operator call\n- Capture a model as a graph and list its operators\n- Measure the first-call cost and the steady-state effect of compilation","notes":"","minutes":1,"lo":["LO2"]},{"id":"eager-call-path","n":5,"title":"In eager mode every operator call pays a fixed cost before its arithmetic starts","kind":"content","session":1,"hash":"3a4bd56f","md":"#### [day2#eager-call-path] In eager mode every operator call pays a fixed cost before its arithmetic starts\n\n*Eager execution*\n\n1. **Python** the line runs; arguments are checked\n2. **Dispatcher** device, format and autograd decide the kernel\n3. **Allocation** an output tensor is made\n4. **Kernel** the arithmetic, then back to Python\n\n- The first three steps cost microseconds whatever the size of the tensor.\n- Eager mode is easy to debug because each line runs at once; that is also why it cannot plan ahead.","notes":"Recall the dispatch slide of Day 1, session 4. The point now is the number: a few to tens of microseconds per call on a laptop, more on a loaded machine. On a GPU the launch itself adds a few microseconds more, and the processor must stay ahead of the device. Do not give the lab's measured floor: participants measure it in task 1.","minutes":3,"lo":["LO2"]},{"id":"overhead-regime","n":6,"title":"Small work in many calls is bound by overhead, not by either roof","kind":"content","session":1,"hash":"85dbff74","md":"#### [day2#overhead-regime] Small work in many calls is bound by overhead, not by either roof\n\n*When overhead wins*\n\n- **A parallel example.** A layer normalisation written as six element-wise calls on 4,096 numbers. Arithmetic: about 25,000 operations, a fraction of a microsecond at 100 GFLOP/s. Overhead: 6 calls x 10 µs = 60 µs. The roofline predicts nothing useful here.\n\n- Typical cases: batch-1 inference, many tiny layers, a token generated per call.\n- Three remedies: **batch** the work, **fuse** the calls, **capture** the graph so Python is not in the loop.\n\n> **Third regime.** Day 1 had compute and memory traffic; below a certain size the fixed cost per call is the binder.","notes":"This is the \"algorithm\" binder of Day 1 seen from inside the framework: the way the work is cut into calls sets the time. Ask: at what size would you expect the time of an addition to start growing with n? Let them guess; Lab 2.1 measures it.","minutes":3,"lo":["LO2"]},{"id":"batch-small-calls","n":7,"title":"One call over a batch replaces a thousand calls over single items","kind":"content","session":1,"hash":"4cbc1465","md":"#### [day2#batch-small-calls] One call over a batch replaces a thousand calls over single items\n\n*Remedy one*\n\n```python\n# file: python · a parallel example: 1,000 dot products\nW = torch.randn(1000, 16); v = torch.randn(16)\n\nslow = torch.stack([w @ v for w in W])   # 1,000 calls\nfast = W @ v                              # one call, same numbers\ntorch.allclose(slow, fast)                # True\n```\n\nAt 10 µs per call the loop pays about 10 ms of overhead for 32,000 operations; the single call pays it once.","notes":"The same idea appears all week: a batch of boxes, a batch of requests on Day 4. The lab uses a different shape (a batch of small matrix products) on purpose. Mention that vectorised code is also easier for a compiler to fuse.","minutes":3,"lo":["LO2"]},{"id":"graph-capture","n":8,"title":"Capturing a graph records every operator once, so the framework can plan the whole step","kind":"content","session":1,"hash":"a35e5127","md":"#### [day2#graph-capture] Capturing a graph records every operator once, so the framework can plan the whole step\n\n*Remedy two*\n\n- `torch.export` runs the model once on a sample input and returns a graph of operators.\n- A graph has no Python between operators: it can be fused, planned for memory, saved and run elsewhere.\n- Capture fails or splits where Python decides on a tensor's value.\n\n- **What a graph lets you do.** Fuse neighbouring element-wise operators; reuse buffers whose lifetimes do not overlap; hand the graph to a device runtime (DEV-INF-303 goes there).","notes":"Keep the tools apart: torch.export gives a whole graph or an error; torch.compile captures what it can and falls back to Python for the rest. Lab 2.1 lists the box reader's operators from an exported graph.","minutes":4,"lo":["LO2"]},{"id":"compile-pipeline","n":9,"title":"A compiler turns the captured graph into fused kernels, and the first call pays for it","kind":"content","session":1,"hash":"9b22d658","md":"#### [day2#compile-pipeline] A compiler turns the captured graph into fused kernels, and the first call pays for it\n\n*Remedy three*\n\n1. **Capture** Python bytecode to a graph\n2. **Backward graph** traced ahead of time for training\n3. **Code generation** fused C++ or GPU kernels\n\n- The first call compiles: seconds to minutes. Later calls reuse the result while shapes and types stay the same.\n- The default backend needs a C++ compiler on the processor; without one it fails at the first call.","notes":"Source: the torch.compile tutorial (it states that the first calls are slow and that a C++ compiler is needed). On Windows laptops without build tools the default backend fails; the lab then uses the aot_eager backend, which captures but does not generate code, and says so in the run log. On Colab the default backend works.","minutes":4,"lo":["LO2"]},{"id":"fusion-bytes","n":10,"title":"Fusing element-wise operators reads and writes the data once instead of once per operator","kind":"content","session":1,"hash":"f1f6675d","md":"#### [day2#fusion-bytes] Fusing element-wise operators reads and writes the data once instead of once per operator\n\n*Why fusion pays*\n\n| relu(x \\* w + b) on 10 million numbers | Bytes moved | At 25 GB/s |\n| --- | --- | --- |\n| Three kernels: multiply, add, ReLU | 240 MB | 9.6 ms |\n| One fused kernel | 80 MB | 3.2 ms |\n\nEach unfused kernel reads 40 MB and writes 40 MB. Fusion raises the arithmetic intensity of the same work, and removes two calls.","notes":"Connect to the roofline: memory-bound element-wise chains are where fusion helps most; a large convolution is already compute-bound and gains little. The figures are illustrative, with the scalars w and b ignored.","minutes":3,"lo":["LO1","LO2"]},{"id":"graph-breaks","n":11,"title":"A Python decision on a tensor's value splits the graph in two","kind":"content","session":1,"hash":"4294b475","md":"#### [day2#graph-breaks] A Python decision on a tensor's value splits the graph in two\n\n*Where capture stops*\n\n```python\n# file: python · a parallel example\ndef clip(x):\n    if x.abs().max() > 5:      # Python needs the value: graph break\n        x = x.clamp(-5, 5)\n    return x\n\ndef clip_traced(x):\n    return x.clamp(-5, 5)      # same result, no break\n```\n\n- Also breaks: `.item()`, printing a tensor, calls into libraries the compiler cannot see.\n- New input shapes can trigger a new compilation.","notes":"The stretch item of Lab 2.1 counts breaks with torch._dynamo.explain. Clamping is the same function here because clamping values already inside the range changes nothing; with torch.where any condition can be written without Python.","minutes":3,"lo":["LO2"]},{"id":"compile-honest","n":12,"title":"Report the first call and the steady state separately, and name the backend","kind":"content","session":1,"hash":"9c3a2d8e","md":"#### [day2#compile-honest] Report the first call and the steady state separately, and name the backend\n\n*Honest reporting*\n\n- **First call.** Capture and compilation. It matters for a short job, a server that scales from zero, or a shape that keeps changing.\n- **Steady state.** After warm-up, the median of many calls. It matters for a long run or a busy server.\n\n> **Compiled is not always faster.** At a tiny batch the capture machinery can cost more than it saves: measure both.","notes":"This prepares Day 3, session 4 (benchmark hygiene): warm-up is the rule there too. A report that says \"compiled: 2x faster\" without the backend, the first-call time and the batch size cannot be checked.","minutes":2,"lo":["LO2","LO5"]},{"id":"check-overhead","n":13,"title":"What does fusing the graph change?","kind":"quiz","session":1,"hash":"d6fe9a3a","md":"#### [day2#check-overhead] What does fusing the graph change?\n\n*Checkpoint*\n\n**Question:** A model runs 40 small operators per prediction at batch 1. Each call costs about 10 µs of fixed overhead and 2 µs of arithmetic. A compiler captures the graph and fuses it into 8 kernels. What happens to the steady-state time?\n\n- A. Nothing: the arithmetic is the same\n- B. It halves, because fused kernels do half the arithmetic\n- C. It falls from about 480 µs to about 160 µs: fewer calls, same arithmetic\n- D. The first call becomes faster than the steady state","notes":"Answer C. If many choose A, ask what the 480 µs is made of. The numbers assume fused kernels do the same arithmetic at the same speed, which is roughly right for small element-wise work.","minutes":4,"lo":["LO2"]},{"id":"lab-2-1","n":14,"title":"Eager overhead and a captured graph","kind":"lab","session":1,"hash":"b4fab040","md":"#### [day2#lab-2-1] Eager overhead and a captured graph\n\nLab 2.1 · 40 min\n\nAddition to the entry's lab lines. Find the size below which an operator call is pure overhead, batch small calls into one, capture the box reader as a graph, and compile it where a compiler is available.\n\n[D2_1.ipynb](https://sdaiaacademy.github.io/dev-inf-201/labs/D2_1.ipynb)\n\n- [ ] Time one operator at twelve sizes and find the overhead floor (8 min)\n- [ ] Batch many small calls into one (7 min)\n- [ ] Capture the box reader as a graph and list its operators (8 min)\n- [ ] Compile, then time the first call and the steady state (10 min)\n- [ ] Name the regime of each measurement (7 min)\n- [ ] ✱ Stretch: Count the graph breaks when a Python condition depends on a tensor value","notes":"AI-tutor. On a loaded machine the overhead floor moves between runs: ask participants to note what else was running. On Windows the compile step reports that no C++ compiler was found and uses aot_eager: that is expected, and the run log records the backend. On Colab the default backend compiles in tens of seconds the first time. Debrief: where did the time of an addition start to grow with n, and was the compiled box reader faster at batch 1?","minutes":null,"lo":[]},{"id":"s2","n":15,"title":"Training memory","kind":"section","session":2,"hash":"61f9dac0","md":"#### [day2#s2] Training memory\n\n*Session 2*\n\n- Budget the memory of weights, gradients and optimiser state\n- Budget the activations saved for the backward pass\n- Measure peak memory at three batch sizes and explain each gap","notes":"","minutes":1,"lo":["LO3"]},{"id":"four-terms","n":16,"title":"Training memory has four terms, and only one of them grows with the batch","kind":"content","session":2,"hash":"41255c84","md":"#### [day2#four-terms] Training memory has four terms, and only one of them grows with the batch\n\n*Training memory*\n\n- **Weights.** Parameters x bytes per number.\n- **Gradients.** One per parameter, made in the backward pass.\n- **Optimiser state.** Zero to two numbers per parameter.\n- **Activations.** What autograd keeps, per sample, times the batch.\n\n> **And the framework.** Workspace for kernels, the allocator's cache, the runtime itself: measured, not budgeted.","notes":"The first three terms are fixed by the model and the optimiser; the fourth scales with batch and input size. That is why \"use a smaller batch\" is the first answer to running out of memory, and why it is not free (session 3).","minutes":3,"lo":["LO3"]},{"id":"recap-loading-memory","n":17,"title":"Loading a model needs its parameters times the bytes per number; training needs much more","kind":"content","session":2,"hash":"a3c890f4","md":"#### [day2#recap-loading-memory] Loading a model needs its parameters times the bytes per number; training needs much more\n\n*Recap from FND-PRG-105*\n\n- **4 x P** bytes to hold P float32 weights for inference\n- **16 x P + A** float32 training with Adam: weights, gradients, two optimiser numbers, plus activations A","notes":"Participants met the first formula in FND-PRG-105 when loading models. This course adds the other terms. 16 bytes per parameter is the float32 Adam figure; mixed precision with float32 master weights changes the split but not much the total of the static terms.","minutes":2,"lo":["LO3"]},{"id":"optimiser-state","n":18,"title":"The optimiser you choose sets how many extra numbers each parameter carries","kind":"content","session":2,"hash":"df3e19be","md":"#### [day2#optimiser-state] The optimiser you choose sets how many extra numbers each parameter carries\n\n*Optimiser state*\n\n| Optimiser | Numbers per parameter | 10 M parameters, float32 |\n| --- | --- | --- |\n| Plain gradient descent | 0 | 0 MB |\n| With momentum | 1 | 40 MB |\n| Adam | 2 | 80 MB |\n\nAdam keeps a running mean of the gradient and of its square. Its state appears at the first step, not when the optimiser is created.","notes":"The last sentence catches people measuring memory right after creating the optimiser and seeing nothing. The stretch item of Lab 2.2 measures the three optimisers on the box reader.","minutes":3,"lo":["LO3"]},{"id":"what-is-saved","n":19,"title":"Each layer keeps what its own gradient formula needs","kind":"content","session":2,"hash":"356df45a","md":"#### [day2#what-is-saved] Each layer keeps what its own gradient formula needs\n\n*Activations*\n\n| Layer | Keeps for the backward pass |\n| --- | --- |\n| Convolution, linear | its input, for the weight gradient |\n| ReLU | its output, to know where it was positive |\n| Max-pooling | its output and the position of each maximum (8-byte integers) |\n| Softmax with cross-entropy | the probabilities |\n| Batch normalisation | its input and per-channel statistics |\n\nA tensor kept by two layers (a ReLU's output that is the next convolution's input) is stored once.","notes":"Lab 1.4 counted these with saved_tensors_hooks; Lab 2.2 asks for the same count as a formula, AI-off. The integer positions surprise people: they are as many as the pooled outputs and twice the bytes each.","minutes":3,"lo":["LO3"]},{"id":"activations-dominate","n":20,"title":"For a convolutional network the activations usually dwarf the weights","kind":"content","session":2,"hash":"51e116f5","md":"#### [day2#activations-dominate] For a convolutional network the activations usually dwarf the weights\n\n*Which term dominates*\n\n- **A parallel example.** A first convolution with 32 channels on 128 x 128 images keeps 32 x 128 x 128 x 4 bytes = 2 MB per image for its ReLU alone. At batch 64 that is 128 MB, from a layer with under 1,000 weights.\n\n- Activations scale with batch x image area x channels.\n- Weights scale with channels squared and do not see the image size.\n- Early layers at full resolution are the expensive ones.","notes":"Transformers are different: their activations scale with sequence length (and, for attention scores, with its square), which is why DEV-LLM courses care about sequence length. Keep the box reader's own numbers for the lab.","minutes":3,"lo":["LO3"]},{"id":"peak-in-backward","n":21,"title":"The peak comes early in the backward pass, when activations and their gradients coexist","kind":"content","session":2,"hash":"d33f141d","md":"#### [day2#peak-in-backward] The peak comes early in the backward pass, when activations and their gradients coexist\n\n*When the peak happens*\n\n| Item | Value |\n| --- | --- |\n| start of step | 160 MB |\n| end of forward | 416 MB |\n| early backward | 480 MB |\n| after the step | 160 MB |\n\nParallel example: 10 M parameters with Adam (160 MB) and 2 MB of saved activations per sample at batch 128.","notes":"Illustrative figures. During the backward pass the gradient of an activation has the activation's size; while the largest layer's backward runs, both exist with most saved activations still held. The step starts and ends at 160 MB when, as in the labs, zero_grad is called just before backward: the 40 MB of weight gradients from the previous step are held through the forward pass. Called before the forward (it sets the gradients to None by default), it lowers the floor to 120 MB. This is the gap Lab 2.2 asks participants to explain.","minutes":3,"lo":["LO3"]},{"id":"batch-from-limit","n":22,"title":"Peak memory is a straight line in the batch: the slope is the cost of one more sample","kind":"content","session":2,"hash":"2e858e04","md":"#### [day2#batch-from-limit] Peak memory is a straight line in the batch: the slope is the cost of one more sample\n\n*From a budget to a batch size*\n\n**peak ≈ static + b x per-sample** measure at three batch sizes, fit the line, read both numbers\n\n- Largest batch under a limit L: (L - static) / per-sample, minus headroom.\n- The measured slope is larger than the saved activations per sample: it includes the backward working set.","notes":"Three points are enough to see whether the line is straight; if it is not, something else grows with the batch (a cache, a buffer). With the parallel example and a 1 GB limit: (1,024 - 160) / 2.5 MB per sample measured is about 345, before headroom.","minutes":3,"lo":["LO3"]},{"id":"measure-memory","n":23,"title":"Measure what the framework allocates, not what the operating system reports","kind":"content","session":2,"hash":"9da551dc","md":"#### [day2#measure-memory] Measure what the framework allocates, not what the operating system reports\n\n*How to measure*\n\n- **On a GPU.** The allocator's peak counter after a reset; reserved memory is larger than allocated.\n- **On a processor.** The process size includes the runtime and libraries; the profiler's memory option or a tensor meter counts tensors.\n- **In this course.** `U.MemoryMeter` follows every tensor made and freed, and can enforce a limit.","notes":"On a GPU: torch.cuda.reset_peak_memory_stats(), run the step, then torch.cuda.max_memory_allocated(). The course meter is a dispatch-mode tracker written for these labs: it gives the same numbers on every laptop, which is why Lab 2.3 uses it as the device's limit. On a GPU the allocator's counters are the real thing, and the reserved figure is what other processes cannot use.","minutes":3,"lo":["LO3"]},{"id":"budget-worked","n":24,"title":"Write the budget as a table, then compare it with one measured step","kind":"content","session":2,"hash":"0ad27072","md":"#### [day2#budget-worked] Write the budget as a table, then compare it with one measured step\n\n*A worked budget*\n\n| Parallel example: 10 M parameters, Adam, batch 128 | MB |\n| --- | --- |\n| Weights, float32 | 40 |\n| Gradients | 40 |\n| Optimiser state, two numbers per parameter | 80 |\n| Saved activations, 2 MB per sample | 256 |\n| Budget | 416 |\n\nThe measured peak will be higher; the difference is what the budget left out, and it should be explained, not ignored.","notes":"Same figures as the peak slide, so the room sees where 416 comes from. In Lab 2.2 participants write this table for the box reader with their own numbers, AI-off, then measure three batch sizes.","minutes":4,"lo":["LO3"]},{"id":"allocator-headroom","n":25,"title":"Leave headroom: allocators cache and fragment memory","kind":"content","session":2,"hash":"5d02b42f","md":"#### [day2#allocator-headroom] Leave headroom: allocators cache and fragment memory\n\n*The allocator*\n\n- A caching allocator keeps freed blocks for reuse, so reserved memory exceeds what tensors use.\n- Blocks of awkward sizes leave gaps no new tensor fits: the run fails before the sum reaches the limit.\n- Plan for the measured peak plus a margin, not the budget.","notes":"Keep it short: the lesson is the margin. On a shared GPU (a free notebook GPU) another process or a previous cell can hold memory too; restart the runtime before measuring.","minutes":2,"lo":["LO3"]},{"id":"memory-levers","n":26,"title":"Every way to cut training memory attacks one of the four terms","kind":"content","session":2,"hash":"f467ce4f","md":"#### [day2#memory-levers] Every way to cut training memory attacks one of the four terms\n\n*The menu*\n\n- **Activations:** smaller micro-batches, mixed precision, checkpointing.\n- **Optimiser state:** a lighter optimiser or lower-precision state.\n\n- **Weights and gradients:** lower precision, or spread over devices.\n- **Everything:** move to a target with more memory.","notes":"Spreading a model over several devices (sharding, offloading) is beyond one machine: name it and move on; later DEV-INF courses treat it. Session 3 takes the two activation levers the entry names.","minutes":2,"lo":["LO3"]},{"id":"check-memory","n":27,"title":"What is the training budget?","kind":"quiz","session":2,"hash":"cd4de2d6","md":"#### [day2#check-memory] What is the training budget?\n\n*Checkpoint*\n\n**Question:** A network of 5 million parameters is trained with Adam in float32 at batch 32. It saves 1.5 MB of activations per sample. Counting weights, gradients, optimiser state and saved activations, what is its budget?\n\n- A. 128 MB\n- B. 88 MB\n- C. 68 MB\n- D. 176 MB","notes":"Answer A. Ask what the measured peak would add (the gradients of activations during the backward pass) and whether 128 MB fits a 128 MB limit (no: headroom).","minutes":3,"lo":["LO3"]},{"id":"lab-2-2","n":28,"title":"A memory budget by hand, then measured","kind":"lab","session":2,"hash":"16d9c1b0","md":"#### [day2#lab-2-2] A memory budget by hand, then measured\n\nLab 2.2 · 40 min\n\nAddition to the entry's lab lines. Write the training memory budget of the box reader by hand, measure peak memory at three batch sizes, and read the activation cost per box from the slope.\n\n[D2_2.ipynb](https://sdaiaacademy.github.io/dev-inf-201/labs/D2_2.ipynb)\n\n- [ ] Budget weights, gradients and optimiser state (AI-off: first attempt) (8 min)\n- [ ] Budget saved activations layer by layer (AI-off: first attempt) (10 min)\n- [ ] Measure peak memory at three batch sizes (8 min)\n- [ ] Fit peak memory against batch size and read the slope (7 min)\n- [ ] Explain each gap between budget and measurement (7 min)\n- [ ] ✱ Stretch: Compare the peak with plain gradient descent, with momentum and with Adam","notes":"Tasks 1 and 2 are AI-off: twelve-odd minutes with assistants closed, then compare with the table and with autograd's own count printed by the next cell. Expect the pooling positions to be missed by most: that is the 8-byte integers. Debrief in session 3: the measured slope is larger than the saved bytes per box; ask why before saying it.","minutes":null,"lo":[]},{"id":"s3","n":29,"title":"Mixed precision and activation checkpointing","kind":"section","session":3,"hash":"77b66c4c","md":"#### [day2#s3] Mixed precision and activation checkpointing\n\n*Session 3*\n\n- Apply mixed precision and measure memory, time and loss\n- Apply activation checkpointing and choose where to cut the segments\n- Fit a training run under a fixed memory limit with a run log to prove it","notes":"","minutes":1,"lo":["LO3"]},{"id":"debrief-2-2","n":30,"title":"Your budget matched what autograd saves; the peak was higher, and that gap is the backward pass","kind":"content","session":3,"hash":"881aec09","md":"#### [day2#debrief-2-2] Your budget matched what autograd saves; the peak was higher, and that gap is the backward pass\n\n*Debrief of Lab 2.2*\n\n- The slope per box was above the saved bytes per box: gradients of activations exist during the backward pass.\n- The intercept was above weights plus Adam's state: the weight gradients are made inside the step.\n- Most first budgets missed the pooling positions.","notes":"Ask for two or three ratios of measured slope to saved bytes per box from the room; they should agree closely, because the meter counts tensors and does not depend on the laptop. If someone's differs much, check whether they cloned the input batch (the Day 1 slice trap).","minutes":2,"lo":["LO3"]},{"id":"training-formats","n":31,"title":"Half precision halves the bytes; float16 also shrinks the range, bfloat16 keeps it","kind":"content","session":3,"hash":"e0cc282e","md":"#### [day2#training-formats] Half precision halves the bytes; float16 also shrinks the range, bfloat16 keeps it\n\n*Formats for training*\n\n| Format | Exponent bits | Fraction bits | Largest value |\n| --- | --- | --- | --- |\n| float32 | 8 | 23 | 3.4 x 10³⁸ |\n| float16 | 5 | 10 | 65,504 |\n| bfloat16 | 8 | 7 | 3.4 x 10³⁸ |\n\nfloat16 keeps more digits but cannot hold very small or very large numbers; bfloat16 keeps float32's range with fewer digits.","notes":"Day 3 returns to formats for inference (int8 and below). Here the question is training: gradients can be tiny, and float16's smallest normal number is about 6 x 10⁻⁵, which is where loss scaling comes from.","minutes":3,"lo":["LO3"]},{"id":"autocast","n":32,"title":"Autocast runs the heavy operators in half precision and keeps the sensitive ones in float32","kind":"content","session":3,"hash":"e4d4ae50","md":"#### [day2#autocast] Autocast runs the heavy operators in half precision and keeps the sensitive ones in float32\n\n*Mixed precision*\n\n```python\n# file: python · a parallel example: a two-layer network\nnet = torch.nn.Sequential(torch.nn.Linear(512, 256), torch.nn.ReLU(), torch.nn.Linear(256, 10))\nwith torch.autocast(\"cpu\", dtype=torch.bfloat16):   # \"cuda\" with float16 or bfloat16 on a GPU\n    out = net(x)                                      # linear layers run in bfloat16\nloss = F.cross_entropy(out.float(), y)               # the loss in float32\nloss.backward()                                       # weights and their gradients stay float32\n```\n\n- Saved activations of the half-precision operators take two bytes, not four.\n- Weights stay in float32 (the master copy); the optimiser updates them in float32.","notes":"Source: the automatic mixed precision documentation (float16 or bfloat16 on CUDA, bfloat16 on the processor). Autocast keeps a list of which operators run in low precision; reductions and losses stay in float32. Lab 2.3 uses exactly this on the wide box reader.","minutes":3,"lo":["LO3"]},{"id":"loss-scaling","n":33,"title":"Scaling the loss keeps small float16 gradients from becoming zero","kind":"content","session":3,"hash":"b7174c78","md":"#### [day2#loss-scaling] Scaling the loss keeps small float16 gradients from becoming zero\n\n*float16 and small gradients*\n\n1. **Multiply** the loss by a large factor S\n2. **Backward** gradients are S times larger: no underflow\n3. **Divide** by S before the update; skip a step on overflow\n\n- A gradient scaler adjusts S during training.\n- bfloat16 has float32's range and usually needs no scaling.","notes":"Source: Micikevicius and others, Mixed Precision Training (ICLR 2018, arXiv 1710.03740): float16 storage, float32 master weights and loss scaling, with nearly half the memory. In PyTorch the scaler is torch.amp.GradScaler. The lab uses bfloat16 on the processor, so it needs no scaler.","minutes":3,"lo":["LO3"]},{"id":"precision-price","n":34,"title":"Mixed precision is faster only where the target has fast half-precision units","kind":"content","session":3,"hash":"18217dae","md":"#### [day2#precision-price] Mixed precision is faster only where the target has fast half-precision units\n\n*Speed depends on the target*\n\n- **A GPU with half-precision units.** Matrix units run float16 and bfloat16 several times faster than float32, and half the bytes move: usually faster and smaller.\n- **A processor without them.** The operators may convert and run slower paths: smaller, and possibly much slower. Measure before choosing.\n\n> **Accuracy.** Usually unchanged with bfloat16 or a loss scaler; check the loss curve against float32 on a short run.","notes":"Do not quote the lab's factor before the lab: participants measure it on their own laptop in task 3 and compare in the debrief. On Colab's GPU the same cell is the opposite story, which is exactly the point of the capstone's two targets.","minutes":3,"lo":["LO3"]},{"id":"checkpointing-idea","n":35,"title":"Checkpointing keeps only a segment's input and recomputes the rest during the backward pass","kind":"content","session":3,"hash":"1ed618a4","md":"#### [day2#checkpointing-idea] Checkpointing keeps only a segment's input and recomputes the rest during the backward pass\n\n*Activation checkpointing*\n\n- It trades compute for memory: about one extra forward pass, so a step costs about a third more.\n- With n layers cut into √n segments, the memory for activations grows like √n instead of n.\n\n**≈ 4 / 3** time of a step with one extra forward (forward 1, backward 2, recompute 1)","notes":"Sources: the activation checkpointing documentation (\"trades compute for memory\"; use_reentrant=False recommended) and Chen and others, Training Deep Nets with Sublinear Memory Cost (arXiv 1604.06174). The one-third figure follows from Day 1's \"backward is about twice forward\".","minutes":3,"lo":["LO3"]},{"id":"where-to-cut","n":36,"title":"During the backward pass a segment is rebuilt whole, so the largest segment sets the peak","kind":"content","session":3,"hash":"a93cea7a","md":"#### [day2#where-to-cut] During the backward pass a segment is rebuilt whole, so the largest segment sets the peak\n\n*Segment size*\n\n- **A parallel example.** Four layers keep 8, 4, 2 and 1 MB per sample. One segment over all four: during the backward pass all 15 MB come back at once, plus their gradients. Four segments: at most 8 MB is rebuilt at a time.\n\n- Cut where activations are largest.\n- Too fine a cut stores many segment inputs; too coarse a cut barely lowers the peak.","notes":"This is the trap of Lab 2.3: checkpointing the whole feature extractor as one segment hardly moves the peak. Let them discover it; the lab text names it only after they have measured.","minutes":3,"lo":["LO3"]},{"id":"checkpoint-code","n":37,"title":"Wrap each segment in a checkpoint call; the result is the same, the memory is not","kind":"content","session":3,"hash":"25379608","md":"#### [day2#checkpoint-code] Wrap each segment in a checkpoint call; the result is the same, the memory is not\n\n*In code*\n\n```python\n# file: python · a parallel example\nfrom torch.utils.checkpoint import checkpoint\n\ndef forward(x):\n    h = checkpoint(block_a, x, use_reentrant=False)\n    h = checkpoint(block_b, h, use_reentrant=False)\n    return head(h)                     # small: no checkpoint\n```","notes":"Check equality of outputs with and without checkpointing on a small batch first: the lab does this. Random layers (dropout) are replayed with the same random state by default.","minutes":2,"lo":["LO3"]},{"id":"accumulation","n":38,"title":"Gradient accumulation keeps the effective batch and shrinks the peak","kind":"content","session":3,"hash":"e5b90bde","md":"#### [day2#accumulation] Gradient accumulation keeps the effective batch and shrinks the peak\n\n*The other activation lever*\n\n- Run k micro-batches, call backward on each loss divided by k, then step once.\n- The peak follows the micro-batch; the gradient is the same as the full batch's (batch normalisation aside).\n- The price: k smaller calls use the machine less well.","notes":"The entry asks for mixed precision and checkpointing; accumulation is the stretch item of Lab 2.3 so participants can compare a third lever. Batch normalisation computes statistics per micro-batch, so its result changes slightly.","minutes":2,"lo":["LO3"]},{"id":"choose-lever","n":39,"title":"Each lever saves a different term at a different price","kind":"content","session":3,"hash":"e2b0d0e5","md":"#### [day2#choose-lever] Each lever saves a different term at a different price\n\n*Choosing a lever*\n\n| Lever | Saves | Costs |\n| --- | --- | --- |\n| Mixed precision | about half the activations | time that depends on the target; a scaler with float16 |\n| Checkpointing | activations inside segments | about one extra forward pass |\n| Accumulation | activations, by the micro-batch | smaller, less efficient calls |\n| Lighter optimiser | one or two numbers per parameter | possibly slower convergence |","notes":"The decision is a budget question: which term is largest, and which price can the run afford? On a GPU with half-precision units, mixed precision is usually first; on a processor without them, checkpointing or accumulation may be cheaper in time.","minutes":2,"lo":["LO3"]},{"id":"check-precision","n":40,"title":"Why did the float16 run stop learning?","kind":"quiz","session":3,"hash":"f8a2569e","md":"#### [day2#check-precision] Why did the float16 run stop learning?\n\n*Checkpoint*\n\n**Question:** A run in float16 on a GPU shows many gradients of exactly zero in the early layers, and its loss stops falling; the same run in float32 trains. What is the first fix?\n\n- A. Checkpoint the early layers\n- B. Raise the learning rate\n- C. Switch the optimiser to plain gradient descent\n- D. Scale the loss before the backward pass with a gradient scaler, or train in bfloat16","notes":"Answer D. Mention that the scaler also skips steps whose gradients overflow, so a few skipped steps at the start are normal.","minutes":3,"lo":["LO3"]},{"id":"lab-2-3","n":41,"title":"Fit a training run into a fixed memory limit","kind":"lab","session":3,"hash":"7ad9b116","md":"#### [day2#lab-2-3] Fit a training run into a fixed memory limit\n\nLab 2.3 · 45 min\n\nFrom the entry's lab lines: the wide box reader runs out of a 140 MiB limit at batch 256; budget it, apply mixed precision and checkpointing, and train under the limit with a run log.\n\n[D2_3.ipynb](https://sdaiaacademy.github.io/dev-inf-201/labs/D2_3.ipynb)\n\n- [ ] Run the target configuration and read the out-of-memory report (5 min)\n- [ ] Budget table: which term to cut (AI-off: first attempt) (8 min)\n- [ ] Mixed precision: measure peak, time and loss (10 min)\n- [ ] Checkpoint the convolution blocks and measure again (10 min)\n- [ ] Train under the limit and save the run log (12 min)\n- [ ] ✱ Stretch: Keep an effective batch of 256 with gradient accumulation at batch 64 and compare the peak","notes":"Graded lab. Task 2 is AI-off: eight minutes, assistants closed. The graded evidence is the participant's own artifacts/lab2_3_run_log.json (budget table, the four configurations, the choice and every step under the limit) and one sentence on the price of the choice; the trainer asks each participant why their choice fits and what it cost on their machine. A run log that records a fallback earns no mark for that step. Expect bfloat16 on a laptop processor to be much slower per step: that is a finding, not a fault. On Colab the lab still runs on the processor, by design.","minutes":null,"lo":[]},{"id":"s4","n":42,"title":"Input pipelines and data loading","kind":"section","session":4,"hash":"cb8c5ae6","md":"#### [day2#s4] Input pipelines and data loading\n\n*Session 4*\n\n- Measure how much of a step waits for data\n- Remove per-item work by decoding once and transforming whole batches\n- Add worker processes and prefetching and find where they stop helping","notes":"","minutes":1,"lo":["LO2"]},{"id":"debrief-2-3","n":43,"title":"Only the two levers together fitted, and each had a price you measured","kind":"content","session":4,"hash":"9e352b2c","md":"#### [day2#debrief-2-3] Only the two levers together fitted, and each had a price you measured\n\n*Debrief of Lab 2.3*\n\n- Checkpointing alone barely moved the peak until the segments were small.\n- Mixed precision cut the activations but changed the step time, by a factor that depends on the machine.\n- The run log proves the limit held, step by step; it does not prove the final accuracy.","notes":"Collect two or three step-time ratios (bfloat16 over float32) from different laptops: they will differ a lot, while the peaks will agree. That contrast is the lesson: memory is a property of the program, time is a property of the program on a machine.","minutes":2,"lo":["LO3"]},{"id":"pipeline-stages","n":44,"title":"Every batch passes five stages before the model sees it, and any of them can bind","kind":"content","session":4,"hash":"1266a5d9","md":"#### [day2#pipeline-stages] Every batch passes five stages before the model sees it, and any of them can bind\n\n*Input pipelines*\n\n1. **Read** storage or network\n2. **Decode** image or text format\n3. **Transform** resize, shift, normalise\n4. **Collate** items into a batch\n5. **Transfer** to the device\n\nWhile the model waits, the processor or the accelerator is idle: a busy loader with an idle model is Day 1's data binder.","notes":"Ask which stage the box loader of Lab 1.3 spent its time in (decode and transform, in Python, per box). Reading is cheap here because the boxes are in memory; on a network share it would not be.","minutes":3,"lo":["LO2"]},{"id":"per-item-work","n":45,"title":"Work done per item, every epoch, is the first thing to remove","kind":"content","session":4,"hash":"09f52be4","md":"#### [day2#per-item-work] Work done per item, every epoch, is the first thing to remove\n\n*Fix one*\n\n- **Decode once:** keep decoded arrays in memory or in a file read without decoding.\n- **Few large files:** one read of a large shard beats thousands of small file opens.\n- **No Python loops per pixel:** an array operation does the same work in one call.\n\n> **Not everything can be cached.** Random augmentation must differ per epoch: cache the decoded input, apply the random part later.","notes":"Decoding once trades memory (or disk) for time: for a large dataset, store decoded arrays memory-mapped rather than in RAM. The lab's dataset is small enough to keep in memory.","minutes":3,"lo":["LO2"]},{"id":"batch-transforms","n":46,"title":"A transform written for the whole batch costs one call instead of one per item","kind":"content","session":4,"hash":"22ae0e9a","md":"#### [day2#batch-transforms] A transform written for the whole batch costs one call instead of one per item\n\n*Fix two*\n\n```python\n# file: python · a parallel example: random horizontal flips\ndef flip_batch(x, g):                       # x: (batch, channels, height, width)\n    flip = torch.rand(x.shape[0], generator=g) \u003c 0.5\n    x = x.clone()\n    x[flip] = x[flip].flip(-1)              # one call for all the flipped images\n    return x\n```\n\nBatch transforms can also run on the accelerator, after the transfer, where they are almost free.","notes":"The lab's transform is a one-pixel shift, which needs padding and a window per box: participants write it themselves, so do not show it here. Flipping is the parallel example.","minutes":3,"lo":["LO2"]},{"id":"workers-prefetch","n":47,"title":"Worker processes prepare the next batches while the model trains on this one","kind":"content","session":4,"hash":"fdd98681","md":"#### [day2#workers-prefetch] Worker processes prepare the next batches while the model trains on this one\n\n*Fix three*\n\n| Setting | What it does |\n| --- | --- |\n| `num_workers` | processes that load batches; 0 loads in the main process |\n| `prefetch_factor` | batches each worker prepares ahead (2 by default) |\n| `persistent_workers` | keep workers between epochs instead of starting them again |\n| `pin_memory` | page-locked memory for faster copies to a GPU |\n\nOn Windows and macOS each worker starts a fresh Python: dataset code must be importable, and a script's main code goes under `if __name__ == \"__main__\":`.","notes":"Source: the torch.utils.data documentation (defaults and the Windows note on wrapping the main code and declaring dataset code at top level). The lab helper U.worker_safe does the same job for a script, so the lab runs both as a notebook and as a script.","minutes":3,"lo":["LO2"]},{"id":"overlap","n":48,"title":"With enough workers the step takes the longer of loading and computing, not their sum","kind":"content","session":4,"hash":"62bc68dc","md":"#### [day2#overlap] With enough workers the step takes the longer of loading and computing, not their sum\n\n*Overlap*\n\n**t ≈ max( c , d / w )** c compute per step · d loading per batch in one process · w workers\n\n- **A parallel example.** Compute 30 ms, loading 90 ms per batch. No workers: 120 ms. Two workers: max(30, 45) = 45 ms. Three: 30 ms. A fourth adds nothing.","notes":"The formula assumes the workers have processors of their own. On a laptop they share cores with the training step, so compute can slow down as workers are added: the lab often shows this.","minutes":3,"lo":["LO1","LO2"]},{"id":"how-many-workers","n":49,"title":"Add workers until the model binds, then stop","kind":"content","session":4,"hash":"6da6a4a2","md":"#### [day2#how-many-workers] Add workers until the model binds, then stop\n\n*Diminishing returns*\n\n- Each worker costs memory (its own copy of the dataset object) and a start-up time.\n- Moving a batch between processes costs a copy: for cheap items it can exceed the work saved.\n- Workers compete with the training step for the same cores.\n\n> **Rule.** Fix the per-item work first; then add workers and measure the data share of the step.","notes":"On a single-board computer with four cores there is little to spare: removing work beats spreading it. On a GPU machine the processor is mostly free, and workers are the usual answer.","minutes":3,"lo":["LO2"]},{"id":"transfer-stage","n":50,"title":"On a GPU, copy batches from page-locked memory and let the copy overlap the compute","kind":"content","session":4,"hash":"26ee64b5","md":"#### [day2#transfer-stage] On a GPU, copy batches from page-locked memory and let the copy overlap the compute\n\n*The last stage*\n\n```python\n# file: python · a parallel example\nloader = DataLoader(ds, batch_size=128, num_workers=4, pin_memory=True)\nfor x, y in loader:\n    x = x.to(\"cuda\", non_blocking=True)   # the copy can overlap work already queued\n    y = y.to(\"cuda\", non_blocking=True)\n    x = augment_on_gpu(x)                 # batch transforms after the transfer\n```\n\n- Copy compact data (8-bit images) and convert to float on the device: a quarter of the bytes.","notes":"The labs run on the processor, so this stage does not appear in them; it matters for the capstone's notebook GPU target. The last bullet is the input pipeline's version of \"bytes per number\" from Day 1.","minutes":3,"lo":["LO2"]},{"id":"data-share","n":51,"title":"Measure the wait for each batch separately from the step, and track its share","kind":"content","session":4,"hash":"d46d0ded","md":"#### [day2#data-share] Measure the wait for each batch separately from the step, and track its share\n\n*The metric*\n\n```python\n# file: python · the pattern\nt0 = time.perf_counter(); x, y = next(it)\nt1 = time.perf_counter(); train_step(x, y)\nt2 = time.perf_counter()     # data share = (t1 - t0) / (t2 - t0)\n```","notes":"On a GPU, synchronise before reading t2, or the step time is only the launch time. The profiler's \"data\" region from Lab 1.3 gives the same split with more detail.","minutes":2,"lo":["LO2"]},{"id":"pipeline-estimate","n":52,"title":"Estimate the pipeline before you buy a faster model","kind":"content","session":4,"hash":"adcd661c","md":"#### [day2#pipeline-estimate] Estimate the pipeline before you buy a faster model\n\n*A worked example*\n\n| An image job, one epoch | Seconds |\n| --- | --- |\n| Decode 200,000 images at 4 ms each, one process | 800 |\n| The model's steps | 300 |\n| Decode with 4 workers, overlapped | max(300, 200) = 300 |\n\nBefore the fix the data binds; after it the model binds, and only then is a faster model worth anything.","notes":"Same reasoning as Day 1's estimate sheet. The figures are illustrative. Ask what changes on a board with two cores (two workers: 400 s, data still binds).","minutes":2,"lo":["LO1","LO2"]},{"id":"check-pipeline","n":53,"title":"What step time can workers reach?","kind":"quiz","session":4,"hash":"b683f26c","md":"#### [day2#check-pipeline] What step time can workers reach?\n\n*Checkpoint*\n\n**Question:** A training step computes for 50 ms. Loading a batch takes 200 ms in the main process. With 4 workers and prefetching, on a machine with cores to spare, what step time do you expect at best?\n\n- A. 250 ms\n- B. About 50 ms\n- C. About 12.5 ms\n- D. About 62 ms","notes":"Answer B. Then ask what a fifth worker would change (nothing: the model now binds) and what happens if the machine has no spare cores (compute slows down).","minutes":3,"lo":["LO2"]},{"id":"lab-2-4","n":54,"title":"Feed the step","kind":"lab","session":4,"hash":"a0ca7412","md":"#### [day2#lab-2-4] Feed the step\n\nLab 2.4 · 40 min\n\nAddition to the entry's lab lines. Measure how long the box reader's training step waits for the supplied box loader, then decode once, transform in batches and add workers, and table the step time after each fix.\n\n[D2_4.ipynb](https://sdaiaacademy.github.io/dev-inf-201/labs/D2_4.ipynb)\n\n- [ ] Measure data wait against compute per step (8 min)\n- [ ] Decode once and cache (8 min)\n- [ ] Move the transform to the batch (8 min)\n- [ ] Add worker processes and prefetching (8 min)\n- [ ] Table the step time and the data share after each fix (8 min)\n- [ ] ✱ Stretch: Find the number of workers after which the step time stops falling","notes":"AI-tutor. On Windows the first worker start takes a moment; the lab times it separately. Participants who run the lab as a script see U.worker_safe() in task 4: explain that a notebook does not need it. Debrief: which fix gave the largest speed-up, and did the compute time per step change when workers were added?","minutes":null,"lo":[]},{"id":"wrap-up","n":55,"title":"Three things to keep from today","kind":"content","session":4,"hash":"eeafaee3","md":"#### [day2#wrap-up] Three things to keep from today\n\n*Day 2 · what to keep*\n\n- **Calls cost.** Below a size, the fixed cost per call binds: batch, fuse, capture.\n- **Budget, then cut.** Four terms; activations grow with the batch; the peak is in the backward pass.\n- **Feed the step.** Remove per-item work first, then overlap loading with compute.","notes":"Ask: which of today's fixes would change the answer of your Lab 1.3 profile report? Most will say the loader. Tomorrow changes the model itself.","minutes":2,"lo":[]},{"id":"next","n":56,"title":"Tomorrow: smaller formats, fewer weights, faster kernels and a benchmark you can defend","kind":"content","session":4,"hash":"5491c1e3","md":"#### [day2#next] Tomorrow: smaller formats, fewer weights, faster kernels and a benchmark you can defend\n\n*Before Day 3*\n\n- Self-study module M2 (60 minutes): memory and roofline calculators, with an auto-grader.\n- Keep `labs/artifacts/lab2_3_run_log.json` and your budget table: they are graded.\n- Day 3 starts from the trained box reader; nothing to prepare.","notes":"Module M2 is part of the graded labs and modules weight. Its grader checks properties of the participant's functions against values computed at run time; there is no answer file in the repository.","minutes":2,"lo":[]}],"activities":[{"id":"check-overhead-q1","slide":"check-overhead","type":"single","prompt":"A model runs 40 small operators per prediction at batch 1. Each call costs about 10 µs of fixed overhead and 2 µs of arithmetic. A compiler captures the graph and fuses it into 8 kernels. What happens to the steady-state time?","options":[{"key":"A","text":"Nothing: the arithmetic is the same"},{"key":"B","text":"It halves, because fused kernels do half the arithmetic"},{"key":"C","text":"It falls from about 480 µs to about 160 µs: fewer calls, same arithmetic"},{"key":"D","text":"The first call becomes faster than the steady state"}],"correct":[2],"explanation":"Before: 40 x (10 + 2) = 480 µs. After: 8 x 10 + 40 x 2 = 160 µs. The overhead was the binder.","misconceptions":["The arithmetic is unchanged, but the time here is mostly the fixed cost per call, and the number of calls falls from 40 to 8","Fusion does not remove arithmetic: the 40 operators still do their 2 µs each","","The first call is slower, not faster: it pays for capture and compilation"],"lo":["LO2"]},{"id":"check-memory-q1","slide":"check-memory","type":"single","prompt":"A network of 5 million parameters is trained with Adam in float32 at batch 32. It saves 1.5 MB of activations per sample. Counting weights, gradients, optimiser state and saved activations, what is its budget?","options":[{"key":"A","text":"128 MB"},{"key":"B","text":"88 MB"},{"key":"C","text":"68 MB"},{"key":"D","text":"176 MB"}],"correct":[0],"explanation":"5 M x 4 bytes x (1 + 1 + 2) = 80 MB, plus 32 x 1.5 MB = 48 MB: 128 MB, before the backward working set.","misconceptions":["","Leaves out Adam's two numbers per parameter (40 MB)","Counts only the weights and the activations, as for inference with saved activations","Counts the activations twice; a tensor kept for the backward pass is stored once"],"lo":["LO3"]},{"id":"check-precision-q1","slide":"check-precision","type":"single","prompt":"A run in float16 on a GPU shows many gradients of exactly zero in the early layers, and its loss stops falling; the same run in float32 trains. What is the first fix?","options":[{"key":"A","text":"Checkpoint the early layers"},{"key":"B","text":"Raise the learning rate"},{"key":"C","text":"Switch the optimiser to plain gradient descent"},{"key":"D","text":"Scale the loss before the backward pass with a gradient scaler, or train in bfloat16"}],"correct":[3],"explanation":"Small gradients fall below float16's range and become zero. Scaling the loss lifts them into range; bfloat16 has float32's range.","misconceptions":["Checkpointing changes memory, not the numbers: the recomputed values are the same float16 values","A larger learning rate multiplies a gradient that is already zero","The optimiser is not the cause: the gradients reaching it are already zero",""],"lo":["LO3"]},{"id":"check-pipeline-q1","slide":"check-pipeline","type":"single","prompt":"A training step computes for 50 ms. Loading a batch takes 200 ms in the main process. With 4 workers and prefetching, on a machine with cores to spare, what step time do you expect at best?","options":[{"key":"A","text":"250 ms"},{"key":"B","text":"About 50 ms"},{"key":"C","text":"About 12.5 ms"},{"key":"D","text":"About 62 ms"}],"correct":[1],"explanation":"Four workers deliver a batch every 200 / 4 = 50 ms, overlapped with 50 ms of compute: the step takes max(50, 50) = 50 ms.","misconceptions":["Adds loading and compute as if nothing overlapped; prefetching runs them at the same time","","Divides the compute by four as well; workers only speed up loading","Divides the whole step by four; the compute does not run in the workers"],"lo":["LO2"]}],"ai":{"context":{"course":"../context/course.md","courseJs":"../context/course.js","day":"day2.md","llms":"../llms.txt"},"tasks":[],"tools":[]},"bridge":{"allowedOrigins":[]},"features":{},"strings":{}}</script>
+<script src="../_engine/academy.js"></script>
+</body>
+</html>
