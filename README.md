@@ -245,9 +245,8 @@ non-commercial licence, so the course links to it and reuses none of it.
   pack. The practice bank is not the paper and shares no problem with it.
 - **Not written: graded-lab variants.** The five graded labs are marked on the published
   notebooks; see *Assessment* for what stands against copying.
-- **Not written: a capstone reference solution.** The requirement sheet was calibrated with a
-  script in the trainer pack: the reference box reader meets `C-1` to `C-4` on the laptop and
-  fails `C-5` on `SB-1`, so the constrained target needs a compressed variant.
+- **Not written: a capstone reference solution.** The requirement sheet was calibrated against
+  the reference box reader; the calibration script and its run are in the trainer pack.
 - **Ran end to end:** all sixteen solution notebooks, in full mode, and all sixteen participant
   notebooks (exercises not done, so the safety nets ran), on Windows (x86-64) with 14 logical CPUs,
   Python 3.12 and the framework on the processor; the three module solutions against the grader
