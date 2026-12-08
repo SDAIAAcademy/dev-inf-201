@@ -373,7 +373,7 @@ with profile(activities=[ProfilerActivity.CPU]) as prof:
             hits += (out.argmax(1) == y).sum()
 print(prof.key_averages().table(sort_by="self_cpu_time_total", row_limit=8))
 prof.export_chrome_trace("trace.json")</code></pre>
-  <aside class="notes"><p>The example is an evaluation step, so the training step of the lab stays the participants' to write. Warm up before the profiler starts: the first calls pay one-off costs. The profiler's schedule (wait, warm-up, active) does the same for long runs. The Chrome trace opens in a trace viewer; it is a large file with time stamps, so keep it out of version control and commit the summary instead. Sources: PyTorch profiler documentation.</p></aside>
+  <aside class="notes"><p>The example is an evaluation step, so the training step of the lab stays the participants' to write. Warm up before the profiler starts: the first calls pay one-off costs. The profiler's schedule (wait, warm-up, active) does the same for long runs. The Chrome trace opens in a trace viewer. It is a large file, and the framework writes the file's full path into it: commit the summary, or a trace exported with mlsys_lab.export_trace, which keeps only the file name. Committed traces or summaries are part of the capstone's evidence. Sources: PyTorch profiler documentation.</p></aside>
 </section>
 
 <section class="slide" id="compute-or-traffic" data-lo="LO2" data-label="Operator kinds" data-minutes="3">

@@ -140,7 +140,7 @@
 </section>
 
 <section class="slide lab" id="lab-3-1" data-auto="lab" data-lab="3.1">
-  <aside class="notes"><p>AI-tutor. The quantisation is simulated: say so before anyone asks why the 8-bit model is not faster. Expect 8-bit to cost almost nothing on the box reader, and the differences between calibration settings to be one or two test boxes: the lab prints what one box is worth, and the debrief is about not ranking settings on noise. The stretch at 4 bits shows the rare class losing first.</p></aside>
+  <aside class="notes"><p>AI-tutor. The quantisation is simulated: say so before anyone asks why the 8-bit model is not faster. Expect 8-bit to cost almost nothing on the box reader, and the differences between calibration settings to be one or two test boxes: the lab prints what one box is worth, and the debrief is about not ranking settings on noise. The stretch at 4 bits: on the build machine, 4-bit weights with 8-bit activations moved the overall accuracy by about one test box and single digits (the 8s among them) by one box each, so it is another lesson in reading resolution, not a dramatic loss.</p></aside>
 </section>
 
 <!-- ======================= SESSION 2 ======================= -->
@@ -152,7 +152,7 @@
   <ul class="bullets">
     <li>Per-channel scales cut the weight error most where channel ranges differed most.</li>
     <li>Calibration settings moved the accuracy by about one test box: not a ranking.</li>
-    <li>At 4 bits the rare 8s lost first.</li>
+    <li>Even 4-bit weights moved single digits by a box or so: the 8s stayed the weakest digit, and one box is not a trend.</li>
   </ul>
   <aside class="notes"><p>Ask who found a layer whose largest channel range was more than ten times its smallest (usually fc1). The point to keep for Lab 3.2: the quantised variant will be smaller on disk and no faster on the laptop.</p></aside>
 </section>

@@ -188,15 +188,22 @@ mark is the share of checks passed on the trainer's run, times the module's weig
 may run the grader as often as they like before they send it: it prints only pass or FAIL per
 check, never an expected value.
 
-**Why the public lab solutions cannot simply be copied for marks, and where they can.** The lab
-solutions are public in `labs/solutions/`, so a participant could paste one into the exercise
-cells and get a clean run log. Three things stand against that, and the README does not claim more:
-two of each graded lab's five points are for explaining one step of the participant's own code in
-class; in Lab 4.2 the cache exercise's solution is also the course's safety net
-(`mlsys_lab.fallback.kv_generate`), and the run log records when the safety net ran, which earns
-nothing; and the items a copy cannot help with, the supervised check, the capstone with its live
-re-run and the defence, carry 65% of the mark, with a 60% floor on the check and on the capstone.
-The module solutions are not public (they are in the trainer pack) and the grader holds no answer.
+**What a copied solution earns.** The lab solutions are public in `labs/solutions/`, and the
+safety nets in `labs/mlsys_lab.py` (`fallback`) hold the same code for many exercises, Lab 4.2's
+key-value cache among them. The run log records only the exercises that were left unwritten, so a
+participant who pastes a solution into the exercise cells gets a clean run log. Nothing in the log
+tells a pasted solution from the participant's own. A copy therefore earns the run log's 3 of 5
+points in every graded lab: 15% of the course mark over the five labs. Two things stand against
+copying. The other 2 points of each graded lab (10% of the course mark) are for explaining, in
+class, one step of the participant's own code. The items a copy cannot help with, the supervised
+check, the capstone with its live re-run and the oral defence, carry 65% of the mark, with a 60%
+floor on the check and on the capstone.
+
+The module solutions are not public (they are in the trainer pack), and the grader stores no
+answer. Its oracles are code, though: those of M2's last two tasks (saved activations, largest
+batch) measure the answer and could be pasted as one, and M3's percentile check passes a call to
+`np.percentile`, which the module forbids. The trainer reads those three functions in each
+notebook a participant sends.
 
 ## AI policy
 
@@ -275,6 +282,14 @@ capstone's requirement sheet; and the solutions of modules M1 to M3. Ask the cou
 Where the entry is silent, the course decides; these are its own rules, not the entry's:
 
 - The case, its coded targets and roles, and the planted minority class.
+- Sixteen sessions from the entry's fourteen topics: "Training memory and mixed precision" is
+  taught as two sessions (training memory; mixed precision and activation checkpointing), and
+  Day 4 adds a session on two targets and the ship, restrict or hold decision, which prepares the
+  capstone. "Tensors, operators and automatic differentiation" is taught on Day 1 and "Benchmark
+  hygiene and percentiles" on Day 3, so that each day has four sessions. The day titles are the
+  course's own.
+- Labs of 40 or 45 minutes, not the usual 25: the entry's 11 hours of lab spread over sixteen
+  sessions.
 - Labs 1.1, 1.2, 1.4, 2.1, 2.2, 2.4, 3.1, 3.4, 4.1, 4.3 and 4.4 are additions to the entry's lab
   lines and say so in their summaries.
 - The capstone rubric's criteria and weights, the oral defence's marks, the split of the 35% over

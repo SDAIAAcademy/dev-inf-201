@@ -231,10 +231,10 @@ def clip_traced(x):
     <div class="row"><span>start of step</span><div class="bar c-navy" style="--w:33%"></div><span class="val">160 MB</span></div>
     <div class="row"><span>end of forward</span><div class="bar c-teal" style="--w:87%"></div><span class="val">416 MB</span></div>
     <div class="row"><span>early backward</span><div class="bar c-coral" style="--w:100%"></div><span class="val">480 MB</span></div>
-    <div class="row"><span>after the step</span><div class="bar c-cyan" style="--w:42%"></div><span class="val">200 MB</span></div>
+    <div class="row"><span>after the step</span><div class="bar c-cyan" style="--w:33%"></div><span class="val">160 MB</span></div>
   </div>
   <p class="small mt">Parallel example: 10 M parameters with Adam (160 MB) and 2 MB of saved activations per sample at batch 128.</p>
-  <aside class="notes"><p>Illustrative figures. During the backward pass the gradient of an activation has the activation's size; while the largest layer's backward runs, both exist with most saved activations still held. After the step the gradients remain until zero_grad sets them to None. This is the gap Lab 2.2 asks participants to explain.</p></aside>
+  <aside class="notes"><p>Illustrative figures. During the backward pass the gradient of an activation has the activation's size; while the largest layer's backward runs, both exist with most saved activations still held. The step starts and ends at 160 MB because the weight gradients (40 MB) stay allocated between steps unless zero_grad sets them to None; with set_to_none the floor is 120 MB. This is the gap Lab 2.2 asks participants to explain.</p></aside>
 </section>
 
 <section class="slide" id="batch-from-limit" data-lo="LO3" data-label="Batch size" data-minutes="3">
