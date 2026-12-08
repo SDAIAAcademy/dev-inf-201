@@ -359,6 +359,7 @@ def baseline(width: float = 1.0, epochs: int | None = None) -> BoxNet:
     """The supplied reference state: the box reader trained with a fixed seed (cached)."""
     epochs = epochs or pick(12, 4)
     path = WORK / f"boxnet_w{width}_s{SIZE}_e{epochs}.pt"
+    torch.manual_seed(SEED)  # the initial weights too: the framework seeds each new process differently
     model = BoxNet(width)
     if path.exists():
         model.load_state_dict(torch.load(path, map_location="cpu"))
@@ -662,6 +663,7 @@ def baseline_decoder(steps: int | None = None) -> TinyDecoder:
     """The supplied reference state of the row-order model, trained with a fixed seed (cached)."""
     steps = steps or pick(1200, 300)
     path = WORK / f"decoder_{steps}.pt"
+    torch.manual_seed(SEED)  # the initial weights too: the framework seeds each new process differently
     model = TinyDecoder()
     if path.exists():
         model.load_state_dict(torch.load(path, map_location="cpu"))

@@ -197,6 +197,7 @@ try:
     U.evaluate(v3, Xte[:8], yte[:8])  # it runs
 except NotImplementedError:
     U.used_fallback("channel_prune")
+    torch.manual_seed(U.SEED)
     v3 = U.BoxNet(0.5)  # the fallback starts from scratch: a fresh half-width model
     finetune(v3, epochs=EPOCHS, lr=3e-3)
 print("channel-pruned, before fine-tuning:", U.evaluate(v3, Xte, yte)["acc"])
@@ -224,6 +225,7 @@ def kd_loss(out, y, idx, T=2.0, a=0.5):
     # END SOLUTION
 
 # %%
+torch.manual_seed(U.SEED)  # the student and its control start from the same weights
 student = U.BoxNet(0.5)
 try:
     kd_loss(student(Xtr[:4]), ytr[:4], torch.arange(4))
@@ -233,6 +235,7 @@ except NotImplementedError:
     loss_fn = lambda out, y, idx, T=2.0, a=0.5: a * T * T * F.kl_div(F.log_softmax(out / T, 1), F.softmax(TL[idx] / T, 1), reduction="batchmean") + (1 - a) * F.cross_entropy(out, y)
 U.train(student, Xtr, ytr, epochs=EPOCHS, loss_fn=loss_fn)
 add("V4 half-width student, distilled", student, U.state_bytes(student))
+torch.manual_seed(U.SEED)
 alone = U.BoxNet(0.5)
 U.train(alone, Xtr, ytr, epochs=EPOCHS)
 control = U.evaluate(alone, Xte, yte)
