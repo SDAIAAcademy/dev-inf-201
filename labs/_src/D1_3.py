@@ -171,7 +171,7 @@ try:
 except NotImplementedError:
     U.used_fallback("profiled_steps")
     prof, wall_ms = U.fallback.profile_steps(model, opt, loader, STEPS)
-prof.export_chrome_trace(str(U.WORK / "lab1_3_trace.json"))  # open in a trace viewer; not committed
+U.export_trace(prof, "lab1_3_trace.json")  # open it in a trace viewer; the machine path is removed
 ev = prof.key_averages()
 regions = {e.key: e.cpu_time_total / 1e3 / STEPS for e in ev if e.key in ("data", "forward", "backward", "optimizer")}
 U.table([{"region": k, "ms_per_step": v, "share": v / wall_ms} for k, v in regions.items()])

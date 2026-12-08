@@ -28,7 +28,9 @@ the stand-in is not the board, and what that leaves unknown. The rubric is the s
    batch, and a memory estimate (weights, activations, any cache). Commit the estimate before
    you measure.
 2. **Profile.** A profiler summary of inference (and, if you retrain, of one training step):
-   where the time goes. Commit the summary or the trace.
+   where the time goes. Commit the summary or the trace. The framework writes the file's full path into a
+   trace; `mlsys_lab.export_trace` keeps only the file name, so use it (or remove the path) before
+   you commit one.
 3. **Compress or accelerate, and measure.** At least one choice from the course (quantisation,
    pruning, distillation, batching, compilation, a faster kernel), with overall and per-digit
    accuracy before and after, and its size and latency.

@@ -18,6 +18,7 @@ import json
 import math
 import os
 import platform
+import re
 import statistics
 import sys
 import time
@@ -135,6 +136,17 @@ def save_log(name: str, record: dict) -> Path:
     path = WORK / f"{name}.json"
     path.write_text(json.dumps(r(rec), indent=2), encoding="utf-8")
     print("run log written:", path.relative_to(LABS).as_posix() if path.is_relative_to(LABS) else path.name)
+    return path
+
+
+def export_trace(prof, name: str) -> Path:
+    """Export a profiler trace to the work folder. The profiler writes the file's full path into the
+    trace ("traceName"); this keeps only the file name, so a trace can be committed safely."""
+    path = WORK / name
+    prof.export_chrome_trace(str(path))
+    text = path.read_text(encoding="utf-8")
+    text = re.sub(r'"traceName":\s*"[^"]*"', json.dumps({"traceName": path.name})[1:-1], text)
+    path.write_text(text, encoding="utf-8")
     return path
 
 
