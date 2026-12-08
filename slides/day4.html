@@ -1,158 +1,579 @@
-<section class="slide title" id="title" data-auto="title">
-  <aside class="notes">REPLACE: welcome; introduce yourself; one question to the room that calibrates the pace; the rhythm of the day</aside>
+<!-- ======================= OPENING (counts to session 1) ======================= -->
+<section class="slide title" id="title" data-auto="title" data-minutes="2">
+  <aside class="notes"><p>Day 4 serves the models under load, prices them in energy, hands them to operations and ends with the decision the capstone asks for. One graded lab today (4.2). Ask the room: what is the slowest a box reading may take before the dashboard is wrong, and who decided that?</p></aside>
 </section>
 
-<section class="slide" id="agenda" data-auto="agenda"></section>
+<section class="slide" id="day3-recap" data-label="Yesterday" data-minutes="2">
+  <div class="kicker">From Day 3</div>
+  <h2>Yesterday a smaller, faster model and a defensible benchmark; today a served one under load</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-teal"><h4>Smaller is not faster</h4><p class="small mb0">Only less work, on kernels that use it, cuts time.</p></div>
+    <div class="card c-cyan"><h4>Feed the vector units</h4><p class="small mb0">Leave Python, read memory in order, tile, fuse.</p></div>
+    <div class="card c-coral"><h4>Defend the number</h4><p class="small mb0">Warm-up, fixed inputs, percentiles, five runs, conditions.</p></div>
+  </div>
+  <div class="callout tip mt"><b>Today.</b> Queues, batches, caches, energy, a hand-off, and ship, restrict or hold.</div>
+  <aside class="notes"><p>Two minutes. Bridge: Lab 3.4 measured one client at a time. A served model meets many clients at once, and the waiting between them is what this morning is about.</p></aside>
+</section>
 
-<!-- Session 1 -->
+<section class="slide" id="agenda" data-auto="agenda" data-minutes="1"></section>
 
-<section class="slide section" id="s1" data-auto="section" data-session="1"></section>
+<!-- ======================= SESSION 1 ======================= -->
+<section class="slide section" id="s1" data-auto="section" data-session="1" data-label="Session 1" data-minutes="1"></section>
 
-<section class="slide" id="s1-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="service-and-waiting" data-lo="LO5" data-label="Two parts" data-minutes="3">
+  <div class="kicker">Latency under load</div>
+  <h2>A request's latency is its service time plus the time it waits for the requests ahead of it</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-teal"><h4>Service</h4><p class="small mb0">The work for this request: the model, the decoding, the reply. Days 1 to 3 made it smaller.</p></div>
+    <div class="card c-coral"><h4>Waiting</h4><p class="small mb0">Zero with one client; it grows with the load, and it is the part that explodes.</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <div class="callout warn mt"><b>What goes wrong.</b> A latency measured with one client is a service time. It says nothing about the latency at the dashboard's real traffic.</div>
+  <aside class="notes"><p>Link to Lab 3.4: its fair benchmark used one closed-loop client, so it measured service time. Ask: what will the scanners at the station do differently from that one client? (They do not wait for each other.)</p></aside>
 </section>
 
-<section class="slide" id="s1-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="littles-law" data-lo="LO5" data-label="Little's law" data-minutes="3">
+  <div class="kicker">One law for any stable system</div>
+  <h2>Little's law: the number of requests inside equals the rate they arrive times the time each spends inside</h2>
+  <div class="stat center"><div class="big">L = λ · W</div><div class="lbl">L requests inside · λ arrivals per second · W seconds inside each</div></div>
+  <div class="callout note mt"><b>A parallel example.</b> 50 requests per second, each inside for 0.2 s on average: 10 requests are inside at any moment. If only 4 can be served at once, 6 are waiting.</div>
+  <aside class="notes"><p>Source: J. D. C. Little, A Proof for the Queuing Formula: L = λW, Operations Research 9(3), 1961. It holds for averages in any stable system, whatever the distributions. Use it as a check on any load test: throughput times mean latency must equal the requests in flight. Lab 4.1 checks it with four clients.</p></aside>
+</section>
+
+<section class="slide" id="utilisation" data-lo="LO5" data-label="Utilisation" data-minutes="3">
+  <div class="kicker">How busy</div>
+  <h2>Utilisation is the arrival rate times the service time: the share of time the server is busy</h2>
+  <div class="stat center"><div class="big">ρ = λ · S</div><div class="lbl">capacity is 1 / S for a server that serves one request at a time; ρ must stay below 1</div></div>
+  <ul class="bullets mt">
+    <li>At ρ ≥ 1 the queue grows without end: latency is set by how long you watch.</li>
+    <li>A parallel example: service 4 ms, 150 requests per second: ρ = 0.6.</li>
+  </ul>
+  <aside class="notes"><p>The service time here must be the server's, not the client's round trip; in Lab 4.1 the server reports how long its model was busy, and participants will see that the model is only part of each request's time.</p></aside>
+</section>
+
+<section class="slide" id="the-knee" data-lo="LO5" data-label="The knee" data-minutes="4">
+  <div class="kicker">The knee</div>
+  <h2>Waiting grows slowly at first, then sharply as utilisation nears one</h2>
+  <p class="small">Mean time inside, in multiples of the service time, for one server with random arrivals and service times (W = S / (1 - ρ)):</p>
+  <div class="bars">
+    <div class="row"><span>ρ 0.5</span><div class="bar c-teal" style="--w:10%"></div><span class="val">2 x</span></div>
+    <div class="row"><span>ρ 0.8</span><div class="bar c-cyan" style="--w:25%"></div><span class="val">5 x</span></div>
+    <div class="row"><span>ρ 0.9</span><div class="bar c-navy" style="--w:50%"></div><span class="val">10 x</span></div>
+    <div class="row"><span>ρ 0.95</span><div class="bar c-coral" style="--w:100%"></div><span class="val">20 x</span></div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <div class="callout tip mt"><b>Takeaway.</b> Going from 0.5 to 0.95 utilisation doubles the traffic and multiplies the latency by ten.</div>
+  <aside class="notes"><p>The formula is the textbook single-server queue with random (exponential) arrivals and service. Real services differ in the constant, not in the shape. Ask: where would you run a service whose p99 matters? (Well left of the knee.)</p></aside>
+</section>
+
+<section class="slide" id="tail-first" data-lo="LO5" data-label="Tail first" data-minutes="3">
+  <div class="kicker">The tail moves first</div>
+  <h2>Random arrivals come in bursts, so the 99th percentile rises long before the median</h2>
+  <ul class="bullets">
+    <li>Even at moderate load, a burst of arrivals makes the requests behind it wait.</li>
+    <li>The median moves only when waiting becomes common.</li>
+    <li>A requirement names a percentile and a rate: "p99 at most X ms at Y requests per second".</li>
+  </ul>
+  <div class="callout warn mt"><b>What goes wrong.</b> A p99 from a few hundred requests moves between runs: repeat the sweep before you trust a rate.</div>
+  <aside class="notes"><p>Link to Lab 3.4's five runs. Participants will see non-monotonic p99s in Lab 4.1 on a busy laptop; the rule in the lab is to stop at the first rate that fails.</p></aside>
+</section>
+
+<section class="slide" id="open-loop-again" data-lo="LO5" data-label="Open loop" data-minutes="2">
+  <div class="kicker">Measuring a queue</div>
+  <h2>Measure a queue with an open loop, and count each latency from the moment the request was due</h2>
+  <div class="cols cols-2">
+    <div class="card c-navy"><h4>Closed loop hides the knee</h4><p class="small mb0">A slow server slows its clients, so fewer requests arrive and the queue never grows.</p></div>
+    <div class="card c-teal"><h4>Due time, not send time</h4><p class="small mb0">A request the client sent late has already waited; counting from the due time keeps that wait.</p></div>
+  </div>
+  <aside class="notes"><p>The course's load generator does both: Poisson arrival times, and latency from the due time. Mention that load tools such as Locust or k6 can run open-loop arrival rates; the method matters more than the tool.</p></aside>
+</section>
+
+<section class="slide" id="fan-out" data-lo="LO5" data-label="Fan-out" data-minutes="3">
+  <div class="kicker">Tails at scale</div>
+  <h2>When one answer needs many calls, the rare slow call becomes the common case</h2>
+  <div class="stat center"><div class="big">1 - 0.99¹⁰⁰ ≈ 63%</div><div class="lbl">of requests that each wait for 100 calls meet at least one call slower than its p99</div></div>
+  <p class="small mt">Large services cannot remove all variability; they build tolerance to it, such as sending a second copy of a slow call.</p>
+  <aside class="notes"><p>The arithmetic is ours; the argument is Dean and Barroso, The Tail at Scale, Communications of the ACM 56, 2013. For the box reader, a sheet of 24 boxes read in 24 separate requests has the same problem: 1 - 0.99^24 is about 21%. Batch the sheet into one request.</p></aside>
+</section>
+
+<section class="slide" id="budget-split" data-lo="LO6" data-label="Budget" data-minutes="3">
+  <div class="kicker">The latency budget</div>
+  <h2>Split the end-to-end budget into parts, and give the server only what the other parts leave</h2>
+  <table class="t small">
+    <thead><tr><th>Part (a parallel example)</th><th class="num">p99, ms</th></tr></thead>
+    <tbody>
+      <tr><td>Capture and upload</td><td class="num">120</td></tr>
+      <tr><td>Network</td><td class="num">30</td></tr>
+      <tr><td>Server: queue and model</td><td class="num">?</td></tr>
+      <tr><td>End to end</td><td class="num">250</td></tr>
+    </tbody>
+  </table>
+  <p class="small mt">The server gets at most 100 ms. Percentiles do not add exactly; adding them is the safe side.</p>
+  <aside class="notes"><p>Adding p99s overstates the p99 of the sum (the parts are rarely all slow at once), so the split is conservative. The owner of the end-to-end figure is the operations lead; the engineer owns the server's share. Lab 4.1 uses other figures.</p></aside>
+</section>
+
+<section class="slide" id="safe-rate" data-lo="LO6" data-label="Safe rate" data-minutes="2">
+  <div class="kicker">Choosing a rate</div>
+  <h2>The safe rate is the highest measured rate whose p99 fits the server's budget, with every lower rate fitting too</h2>
+  <ul class="bullets">
+    <li>Stop at the first rate that fails: one lucky run above it proves nothing.</li>
+    <li>Keep headroom for bursts and for a busier machine.</li>
+    <li>A rate cap is a restriction operations can enforce: Session 4.</li>
+  </ul>
+  <aside class="notes"><p>Connect to the decision vocabulary: a service that meets its budget only below a rate is shipped with a restriction, not held.</p></aside>
+</section>
+
+<section class="slide" id="check-queue" data-lo="LO5" data-label="Checkpoint" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>Where is the queue?</h2>
+  <div class="quiz" data-type="single" data-lo="LO5">
+    <p class="lead">A served model completes 120 requests per second and the mean latency is 50 ms. The server runs one request at a time, each in 6 ms. How many requests are inside the system on average, and what does that say?</p>
+    <div class="opts">
+      <div class="opt" data-why="That is the service time divided by the latency; Little's law multiplies rate by time">About 0.12: the server is mostly idle</div>
+      <div class="opt" data-ok>About 6: one is being served, so about five are waiting</div>
+      <div class="opt" data-why="Utilisation is 120 x 0.006 = 0.72, so it is busy but below one; the number inside is L = 120 x 0.05">Exactly 1, since only one is served at a time</div>
+      <div class="opt" data-why="Throughput equals the arrival rate in a stable system; nothing here shows requests being lost">120, because every request of the second is inside</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> L = 120 x 0.05 = 6 inside; only one can be in service, so the rest wait, which is why 50 ms is far above the 6 ms of service.</div>
+  </div>
+  <aside class="notes"><p>Answer B. Follow-up: what is the utilisation? (0.72.) At 0.72, is 50 ms plausible for a single queue with random arrivals? (The textbook mean would be about 21 ms; more waiting suggests bursty arrivals or a slower service under load.)</p></aside>
 </section>
 
 <section class="slide lab" id="lab-4-1" data-auto="lab" data-lab="4.1">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>AI-tutor. The server runs in its own process on 127.0.0.1 and is stopped at the end of the lab (and when the kernel exits). On a busy laptop the p99 at one rate can come out above the p99 at a faster rate: that is noise, and the safe-rate rule handles it. Ask early finishers for the model-busy share with one and with four clients, and why it changes.</p></aside>
 </section>
 
-<!-- Session 2 -->
+<!-- ======================= SESSION 2 ======================= -->
+<section class="slide section" id="s2" data-auto="section" data-session="2" data-label="Session 2" data-minutes="1"></section>
 
-<section class="slide section" id="s2" data-auto="section" data-session="2"></section>
+<section class="slide" id="debrief-4-1" data-lo="LO5" data-label="Debrief" data-minutes="2">
+  <div class="kicker">Debrief of Lab 4.1</div>
+  <h2>The knee was where the theory said, and the tail found it first</h2>
+  <ul class="bullets">
+    <li>Little's law held to within a few percent in every closed-loop run.</li>
+    <li>p99 rose well before p50; the simulation drew the same shape.</li>
+    <li>The model ran for only part of each request: the rest was the HTTP work around it.</li>
+  </ul>
+  <aside class="notes"><p>Ask for two safe rates from two machines and why they differ. Then: the model was busy only part of the time per request; batching is one way to make each call do more of the useful work.</p></aside>
+</section>
 
-<section class="slide" id="s2-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="why-batch" data-lo="LO5" data-label="Why batch" data-minutes="3">
+  <div class="kicker">Dynamic batching</div>
+  <h2>Running several requests as one batch pays the fixed cost of a call once for all of them</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-teal"><h4>Throughput rises</h4><p class="small mb0">The per-call overhead of Day 2 and the weights' reads are shared across the batch.</p></div>
+    <div class="card c-coral"><h4>Latency may rise</h4><p class="small mb0">A request waits for others to arrive, and a bigger batch takes longer to run.</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>Link to Lab 2.1: the overhead floor per call. A small model on a CPU is overhead-bound at batch 1, so batching it is almost free throughput, until the wait shows in p50.</p></aside>
 </section>
 
-<section class="slide" id="s2-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
+<section class="slide" id="batching-window" data-lo="LO5" data-label="The window" data-minutes="3">
+  <div class="kicker">How a batcher works</div>
+  <h2>A batcher takes the first request, waits a short window for others, and runs what it has</h2>
   <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+    <div class="step c-teal"><b>1 · First request</b>Starts the window</div>
+    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · Collect</b>Until max_batch, or max_wait elapses</div>
+    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · Run</b>One call; each reply goes back to its request</div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <div class="callout tip mt frag"><b>Two settings.</b> max_batch caps the work per call; max_wait caps the extra latency a request can pay.</div>
+  <aside class="notes"><p>The course's server (serving.py) does exactly this with an asyncio queue. At low traffic the window closes with one request; at high traffic the batch fills before the window ends, so the wait costs nothing.</p></aside>
+</section>
+
+<section class="slide" id="batch-tradeoff" data-lo="LO5" data-label="The trade" data-minutes="2">
+  <div class="kicker">Choosing the window</div>
+  <h2>The requirement chooses the window: the widest that still meets the latency budget</h2>
+  <ul class="bullets">
+    <li>Load-test each setting at the real traffic, five runs each.</li>
+    <li>Among those that meet the budget, take the highest throughput.</li>
+  </ul>
+  <aside class="notes"><p>Lab 4.2 does this for three settings. Ask what changes at night, when traffic is low: batches never fill and the wait is paid for nothing.</p></aside>
+</section>
+
+<section class="slide" id="decoding-steps" data-lo="LO5" data-label="Decoding" data-minutes="3">
+  <div class="kicker">A decoder</div>
+  <h2>A decoder reads its prompt in one pass, then writes one token per step, each step reading all before it</h2>
+  <div class="cols cols-2">
+    <div class="card c-navy"><h4>Prefill</h4><p class="small mb0">The whole prompt in one pass: many positions at once, compute-bound.</p></div>
+    <div class="card c-cyan"><h4>Decode</h4><p class="small mb0">One new position per step, attending to every earlier one: many small steps, overhead- and memory-bound.</p></div>
+  </div>
+  <p class="small mt">The row-order model: 24 readings and a separator in, 24 readings out, in the record's order.</p>
+  <aside class="notes"><p>Say again why a transformer does a job a rule could do: so that serving a decoder can be practised on a model that trains in a minute. The concepts carry to large language models, where the decode phase dominates serving cost.</p></aside>
+</section>
+
+<section class="slide" id="recompute" data-lo="LO5" data-label="Recompute" data-minutes="3">
+  <div class="kicker">Without a cache</div>
+  <h2>Without a cache, step k recomputes the keys and values of every earlier position</h2>
+  <ul class="bullets">
+    <li>A parallel example: a 100-token prompt and 100 new tokens cost 100 + 101 + ... + 199 position passes, about 15,000, against 200 with a cache.</li>
+    <li>The keys and values of earlier positions never change: computing them again is waste.</li>
+  </ul>
+  <aside class="notes"><p>Sum of 100 to 199 is 14,950. The attention part also grows with the square of the length. Lab 4.2's first task times each step without a cache so participants see the growth on their machine.</p></aside>
+</section>
+
+<section class="slide" id="kv-cache" data-lo="LO5" data-label="KV cache" data-minutes="3">
+  <div class="kicker">The key-value cache</div>
+  <h2>Keep each layer's keys and values; each new step computes one position and attends over what was kept</h2>
+  <pre class="code s" data-file="python · a parallel example: one attention step with a cache"><code>q, k, v = project(x_new)          # one new position
+K = torch.cat([K_kept, k], dim=2)  # append, never recompute
+V = torch.cat([V_kept, v], dim=2)
+out = attention(q, K, V)           # the new query sees all</code></pre>
+  <div class="callout warn mt"><b>What goes wrong.</b> Masking: the prompt pass is causal; a single new token may see everything before it.</div>
+  <aside class="notes"><p>Pseudo-code only; the lab's model has its own parts (embed, qkv, split, attend). Ask what the cache costs: memory, which grows with every token and every request in the batch.</p></aside>
+</section>
+
+<section class="slide" id="prove-unchanged" data-lo="LO5" data-label="Unchanged" data-minutes="2">
+  <div class="kicker">An optimisation, not a change</div>
+  <h2>A cache must not change a single output token: prove it on many inputs before you time it</h2>
+  <ul class="bullets">
+    <li>Greedy decoding is deterministic: compare token by token with the uncached version.</li>
+    <li>Only then compare the time.</li>
+  </ul>
+  <aside class="notes"><p>Floating-point order can differ between the two paths; on greedy decoding of a small model the tokens should still match. If one row differs, look at the mask or the positions first.</p></aside>
+</section>
+
+<section class="slide" id="cache-arithmetic" data-lo="LO5" data-label="Cache size" data-minutes="3">
+  <div class="kicker">Cache arithmetic</div>
+  <h2>The cache holds two tensors per layer, one number per width per position kept, for every sequence in the batch</h2>
+  <div class="stat center"><div class="big">2 · layers · positions · width · bytes</div><div class="lbl">per sequence; times the batch</div></div>
+  <div class="callout note mt"><b>A parallel example.</b> 12 layers, width 768, 1,024 positions, 2 bytes per number: 2 x 12 x 1,024 x 768 x 2 ≈ 36 MiB per sequence. A batch of 32 needs over 1 GiB.</div>
+  <aside class="notes"><p>Which positions are kept is the question the lab's AI-off task asks; do not answer it here. The large-model figure shows why serving systems for long sequences batch by memory, not by request count (the lab's stretch).</p></aside>
+</section>
+
+<section class="slide" id="beyond-batching" data-lo="LO5" data-label="Further" data-minutes="2">
+  <div class="kicker">Where this goes next</div>
+  <h2>Large-model servers schedule per step and page the cache; DEV-INF-401 takes it from here</h2>
+  <ul class="bullets">
+    <li>Iteration-level scheduling: a finished sequence leaves the batch and a new one joins at the next step.</li>
+    <li>Paged cache memory: the cache in fixed blocks, so little of it is wasted.</li>
+  </ul>
+  <aside class="notes"><p>Sources: Yu et al., Orca: A Distributed Serving System for Transformer-Based Generative Models, OSDI 2022 (iteration-level scheduling); Kwon et al., Efficient Memory Management for Large Language Model Serving with PagedAttention, arXiv 2309.06180 (2 to 4 times the throughput of earlier systems at the same latency, as the paper reports). Pointer only: this course teaches the dynamic batch and the hand-written cache.</p></aside>
+</section>
+
+<section class="slide" id="check-batching" data-lo="LO5" data-label="Checkpoint" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which setting?</h2>
+  <div class="quiz" data-type="single" data-lo="LO5">
+    <p class="lead">A served model must keep p99 under 200 ms. Five runs of each setting give these medians: no batching, p99 150 ms at 60 per second; batch 8 with a 5 ms wait, p99 180 ms at 140 per second; batch 16 with a 20 ms wait, p99 240 ms at 170 per second. Which setting do you choose?</p>
+    <div class="opts">
+      <div class="opt" data-why="Its p99 of 240 ms breaks the 200 ms requirement; throughput does not buy back a failed requirement">Batch 16: the highest throughput</div>
+      <div class="opt" data-why="It meets the budget, but so does a setting with more than twice the throughput">No batching: the lowest latency</div>
+      <div class="opt" data-why="Their p99s differ by far more than a typical run-to-run spread, and one fails the requirement">None yet: the differences are within noise</div>
+      <div class="opt" data-ok>Batch 8 with a 5 ms wait</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> Of the settings that meet the 200 ms budget, it has the highest throughput.</div>
+  </div>
+  <aside class="notes"><p>Answer D, the shortest option. Follow-up: what if the five-run range of batch 8's p99 reached 210 ms? (Then it meets the budget in the median but not in every run: say so, and decide with the owner of the requirement.)</p></aside>
 </section>
 
 <section class="slide lab" id="lab-4-2" data-auto="lab" data-lab="4.2">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>Graded. AI-off for the cache arithmetic, AI-tutor for the rest. The server loads the participant's own kv_generate from artifacts/my_generate.py; if the function is not written, the run log records the fallback and the lab earns no mark for it. Common failures: a causal mask on single-token steps (harmless) or no mask on the prompt pass (wrong tokens); positions restarting at zero for new tokens. The fifteen load-test runs take a few minutes; start them before explaining the last exercise.</p></aside>
 </section>
 
-<!-- Session 3 -->
+<!-- ======================= SESSION 3 ======================= -->
+<section class="slide section" id="s3" data-auto="section" data-session="3" data-label="Session 3" data-minutes="1"></section>
 
-<section class="slide section" id="s3" data-auto="section" data-session="3"></section>
+<section class="slide" id="debrief-4-2" data-lo="LO5" data-label="Debrief" data-minutes="2">
+  <div class="kicker">Debrief of Lab 4.2</div>
+  <h2>The cache paid most where many rows shared a call, and batching traded a little p50 for throughput</h2>
+  <ul class="bullets">
+    <li>The cache holds prompt + new - 1 positions: the last token is returned, never fed back.</li>
+    <li>At batch 1 this small model is overhead-bound, so the cache saved less than at batch 8.</li>
+    <li>The five-run ranges decided between close settings.</li>
+  </ul>
+  <aside class="notes"><p>Ask who saw a setting whose p99 range crossed the budget. That is the case for writing ranges in the memo, not single numbers.</p></aside>
+</section>
 
-<section class="slide" id="s3-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="energy-power-time" data-lo="LO6" data-label="Power x time" data-minutes="3">
+  <div class="kicker">Energy</div>
+  <h2>Energy is power times time, so an estimate needs both, per unit of useful work</h2>
+  <div class="stat center"><div class="big">E = P · t</div><div class="lbl">joules = watts x seconds · report joules per 1,000 boxes</div></div>
+  <div class="callout note mt"><b>A parallel example.</b> 20 W while busy, 2 ms of busy time per box: 40 mJ per box, 40 J per 1,000 boxes.</div>
+  <aside class="notes"><p>Per 1,000 predictions is the unit used in the literature on inference energy, and it keeps the numbers readable. The time is busy time per box from a benchmark like Lab 3.4's, at the batch size the service really runs.</p></aside>
+</section>
+
+<section class="slide" id="power-sources" data-lo="LO6" data-label="Power" data-minutes="3">
+  <div class="kicker">Where the watts come from</div>
+  <h2>Read a counter if the machine gives you one; otherwise state an assumption, with a range and its source</h2>
+  <table class="t small">
+    <thead><tr><th>Source</th><th>What it covers</th></tr></thead>
+    <tbody>
+      <tr><td>Processor package counter (Linux powercap)</td><td>Processor and memory controller; often readable by administrators only</td></tr>
+      <tr><td>Accelerator board power (from the driver)</td><td>The board alone, not the host</td></tr>
+      <tr><td>A meter at the wall socket</td><td>The whole machine, idle included</td></tr>
+      <tr><td>A stated assumption</td><td>Whatever you say it covers, with low and high values</td></tr>
+    </tbody>
+  </table>
+  <aside class="notes"><p>The Linux powercap interface exposes energy_uj, a counter in micro-joules, per package zone (kernel documentation, power capping framework). On a CUDA runtime the framework can read the board's power. Most Windows and macOS laptops give an ordinary user no counter: Lab 4.3 then uses an assumption and says so.</p></aside>
+</section>
+
+<section class="slide" id="whole-incremental" data-lo="LO6" data-label="Two views" data-minutes="3">
+  <div class="kicker">Whose energy</div>
+  <h2>Whole-machine energy charges everything drawn while busy; incremental charges only what the work adds above idle</h2>
   <div class="cols cols-2">
-    <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
-    </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-navy"><h4>Whole machine</h4><p class="small mb0">The machine exists only for this service: its idle draw is the service's cost too.</p></div>
+    <div class="card c-teal"><h4>Incremental</h4><p class="small mb0">The machine is on anyway: only busy minus idle is the service's cost.</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <div class="callout warn mt"><b>What goes wrong.</b> Comparing one team's whole-machine figure with another's incremental figure.</div>
+  <aside class="notes"><p>The scanning-station board is a machine that exists for the service; the office laptop is on anyway. The capstone memo gives both, labelled.</p></aside>
 </section>
 
-<section class="slide" id="s3-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="batch-energy" data-lo="LO6" data-label="Batch and energy" data-minutes="3">
+  <div class="kicker">Less time, less energy</div>
+  <h2>Whatever cuts busy time per box cuts energy per box: batching, a smaller model, a kernel that skips work</h2>
+  <ul class="bullets">
+    <li>At batch 1 the fixed cost per call dominates, and the machine draws power through it.</li>
+    <li>A variant that is smaller but not faster on this target saves storage, not energy.</li>
+    <li>Finish fast and let the machine idle: lower power states save more than slow running.</li>
+  </ul>
+  <aside class="notes"><p>Link to Day 3: the simulated 8-bit model is smaller, not faster, on the laptop, so it will not save energy there. With integer kernels on a target that has them, it would.</p></aside>
+</section>
+
+<section class="slide" id="energy-varies" data-lo="LO6" data-label="Task matters" data-minutes="3">
+  <div class="kicker">Scale of the numbers</div>
+  <h2>Energy per inference varies by orders of magnitude between tasks; generating text costs far more than classifying</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Classification</h4><p class="small mb0">One forward pass per input, small output: the box reader's case.</p></div>
+    <div class="card c-coral"><h4>Generation</h4><p class="small mb0">One pass per generated token, a growing cache: the row-order model's case, at a tiny scale.</p></div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>Source: Luccioni, Jernite and Strubell, Power Hungry Processing: Watts Driving the Cost of AI Deployment?, arXiv 2311.16863: energy per 1,000 inferences differs widely by task, and generative tasks cost orders of magnitude more than classification. Do not quote their absolute figures for our models; measure ours.</p></aside>
+</section>
+
+<section class="slide" id="energy-range" data-lo="LO6" data-label="The range" data-minutes="3">
+  <div class="kicker">Uncertainty</div>
+  <h2>An energy estimate is a range: low time with low power, high time with high power, and the source of each</h2>
+  <ul class="bullets">
+    <li>Time: the quartiles of the busy time per box, from repeated runs.</li>
+    <li>Power: the counter's reading with a band, or the assumption's low and high.</li>
+    <li>Say which part dominates the range: that is where better data would help.</li>
+  </ul>
+  <aside class="notes"><p>With an assumed power of 15 to 45 W, power is a factor of three; timing quartiles are usually much tighter. So a counter, not more timing runs, is what would narrow the range. Lab 4.3 computes both parts.</p></aside>
+</section>
+
+<section class="slide" id="target-energy" data-lo="LO6" data-label="Per target" data-minutes="3">
+  <div class="kicker">An estimate per target</div>
+  <h2>The roofline gives a lower bound on time per box on each target, and its power turns that into energy</h2>
+  <table class="t small">
+    <thead><tr><th>A parallel example: 1 MFLOP per box</th><th class="num">GFLOP/s</th><th class="num">Watts</th><th class="num">J per 1,000</th></tr></thead>
+    <tbody>
+      <tr><td><b>LP-1</b> Laptop CPU</td><td class="num">400</td><td class="num">30</td><td class="num">0.075</td></tr>
+      <tr><td><b>SB-1</b> Single-board</td><td class="num">30</td><td class="num">6</td><td class="num">0.2</td></tr>
+      <tr><td><b>MC-1</b> Microcontroller</td><td class="num">0.2</td><td class="num">0.1</td><td class="num">0.5</td></tr>
+    </tbody>
+  </table>
+  <p class="small mt">A bound, not a forecast: measured energy at batch 1 is often far above it, because the call overhead is not in the roofline.</p>
+  <aside class="notes"><p>Arithmetic for LP-1: 1e6 / 400e9 = 2.5 µs per box, times 30 W = 75 µJ, so 0.075 J per 1,000. Round, illustrative target figures from Day 1. The gap between this bound and the lab's measurement is the same gap Day 1 asked participants to explain.</p></aside>
+</section>
+
+<section class="slide" id="handoff-what" data-lo="LO6" data-label="Hand-off" data-minutes="3">
+  <div class="kicker">Hand-off to DEV-OPS-201</div>
+  <h2>Operations runs the service; you hand over what you measured and the limits you measured it under</h2>
+  <div class="cols cols-2">
+    <div class="card c-navy"><h4>Theirs (DEV-OPS-201)</h4><p class="small mb0">Containers, health checks, monitoring, rollout and rollback.</p></div>
+    <div class="card c-teal"><h4>Yours, on one sheet</h4><p class="small mb0">The command and settings, the model and its weakest class, p50 and p99 at a stated load, the energy range, what was not measured.</p></div>
+  </div>
+  <aside class="notes"><p>The hand-off sheet of Lab 4.3 is the starting point of DEV-OPS-201. Ask: which line of the sheet would operations need first at three in the morning? (What to watch, and what normal looks like.)</p></aside>
+</section>
+
+<section class="slide" id="watch-signals" data-lo="LO6" data-label="What to watch" data-minutes="3">
+  <div class="kicker">Signals</div>
+  <h2>Give operations each signal to watch with a threshold taken from your measurements</h2>
+  <table class="t small">
+    <thead><tr><th>Signal</th><th>Alert when</th></tr></thead>
+    <tbody>
+      <tr><td>p99 latency</td><td>Well above the measured p99 at that load</td></tr>
+      <tr><td>Error rate</td><td>Above a stated share</td></tr>
+      <tr><td>Accuracy on a periodic audit sample</td><td>Below the measured accuracy minus a margin</td></tr>
+      <tr><td>The weakest class on the audit</td><td>Below its measured accuracy minus a margin</td></tr>
+    </tbody>
+  </table>
+  <aside class="notes"><p>Accuracy cannot be watched live without labels; an audit of a small labelled sample each week is the practical signal. The weakest class (the 8s) is where drift shows first, as Day 3 showed for compression.</p></aside>
+</section>
+
+<section class="slide" id="handoff-roles" data-lo="LO6" data-label="Roles" data-minutes="2">
+  <div class="kicker">Who does what</div>
+  <h2>The engineer measures, the operations lead accepts and operates, the station technician runs it: three people</h2>
+  <ul class="bullets">
+    <li>Whoever produced the evidence does not also accept it.</li>
+    <li>The sheet names roles, not people, and each role signs its own part.</li>
+  </ul>
+  <aside class="notes"><p>Segregation of duties, the same rule the capstone memo follows. In a small team one person may hold two roles; then a second person reviews the acceptance.</p></aside>
+</section>
+
+<section class="slide" id="check-energy" data-lo="LO6" data-label="Checkpoint" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which estimate goes in the memo?</h2>
+  <div class="quiz" data-type="single" data-lo="LO6">
+    <p class="lead">A model runs on a laptop that is on all day anyway. Busy time: 3 ms per item. No counter; assumed power 20 to 40 W busy, 4 to 6 W idle. What goes in the memo?</p>
+    <div class="opts">
+      <div class="opt" data-ok>Incremental 42 to 108 J per 1,000 items, from assumed power, with the whole-machine range beside it</div>
+      <div class="opt" data-why="One number hides a factor of more than two in the assumption, and it does not say its source">90 J per 1,000 items</div>
+      <div class="opt" data-why="An assumption with a range and its source is an honest estimate; leaving energy out hides a cost">Nothing: no counter, no estimate</div>
+      <div class="opt" data-why="Idle draw is paid anyway on a machine that is on all day; charging it all to the model overstates its cost">Whole-machine energy only: the safer figure</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> 3 s per 1,000 items x (20 - 6) to (40 - 4) W = 42 to 108 J, labelled incremental and assumed.</div>
+  </div>
+  <aside class="notes"><p>Answer A, the longest option. Whole-machine would be 60 to 120 J. Ask what would narrow the range most (a counter or a wall meter, not more timing).</p></aside>
 </section>
 
 <section class="slide lab" id="lab-4-3" data-auto="lab" data-lab="4.3">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>AI-tutor. On most laptops there is no readable counter and the lab uses the stated assumption, which the run log records as an assumption. The counter path (Linux, administrator access) is the same code with a measurement. The hand-off sheet is written to artifacts/lab4_3_handoff.md; check that each participant's sheet names three different roles.</p></aside>
 </section>
 
-<!-- Session 4 -->
+<!-- ======================= SESSION 4 ======================= -->
+<section class="slide section" id="s4" data-auto="section" data-session="4" data-label="Session 4" data-minutes="1"></section>
 
-<section class="slide section" id="s4" data-auto="section" data-session="4"></section>
+<section class="slide" id="debrief-4-3" data-lo="LO6" data-label="Debrief" data-minutes="2">
+  <div class="kicker">Debrief of Lab 4.3</div>
+  <h2>Batching cut the energy per box most, and the power assumption, not the timing, set the width of the range</h2>
+  <ul class="bullets">
+    <li>Batch 64 used a fraction of batch 1's energy per box on every variant.</li>
+    <li>The simulated 8-bit variant saved storage, not energy, on this machine.</li>
+  </ul>
+  <aside class="notes"><p>Ask one participant to read their hand-off sheet's watch section aloud and the room to say whether operations could act on it.</p></aside>
+</section>
 
-<section class="slide" id="s4-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="requirement-sheet" data-lo="LO6" data-label="Requirements" data-minutes="3">
+  <div class="kicker">The requirement sheet</div>
+  <h2>A requirement sheet is a set of tests: a metric, a limit, the conditions, and whether it must or should pass</h2>
+  <table class="t small">
+    <thead><tr><th>A parallel example</th><th>Kind</th></tr></thead>
+    <tbody>
+      <tr><td>Per-class accuracy at least 0.90 on the held-out set</td><td>must</td></tr>
+      <tr><td>p99 at most 80 ms at 30 requests per second, open loop</td><td>must</td></tr>
+      <tr><td>Peak memory at most 256 MiB</td><td>must</td></tr>
+      <tr><td>Energy at most 50 J per 1,000, high end</td><td>should</td></tr>
+    </tbody>
+  </table>
+  <aside class="notes"><p>The owner of the sheet is the operations lead. A requirement without its conditions (load, percentile, data) cannot be tested. Lab 4.4 and the capstone each come with a sheet.</p></aside>
+</section>
+
+<section class="slide" id="two-targets" data-lo="LO6" data-label="Two targets" data-minutes="3">
+  <div class="kicker">Two targets</div>
+  <h2>The same model can pass on one target and fail on another, so each target gets its own answer</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>LP-1 laptop CPU</h4><p class="small mb0">Memory to spare, many cores: latency usually passes.</p></div>
+    <div class="card c-coral"><h4>SB-1 single-board computer</h4><p class="small mb0">Little memory, slower cores: latency at the full rate may fail.</p></div>
+  </div>
+  <div class="callout note mt"><b>The stand-in.</b> Without the board, the course uses this machine on one thread with the memory meter. Slower than a laptop, not a faithful board: say so.</div>
+  <aside class="notes"><p>If participants have a real single-board computer, use it; the capstone accepts the notebook GPU or a provided board as the second target, and the stand-in only with the gap stated.</p></aside>
+</section>
+
+<section class="slide" id="three-answers" data-lo="LO6" data-label="Three answers" data-minutes="3">
+  <div class="kicker">The decision</div>
+  <h2>Ship if every must passes; restrict if a stated limit makes it pass; hold if nothing does</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-teal"><h4>Ship</h4><p class="small mb0">Every must passes, with the evidence.</p></div>
+    <div class="card c-cyan"><h4>Restrict</h4><p class="small mb0">Passes under a limit operations can enforce: a rate cap, one target only, a class sent to a person.</p></div>
+    <div class="card c-coral"><h4>Hold</h4><p class="small mb0">A must fails and no restriction fixes it.</p></div>
+  </div>
+  <aside class="notes"><p>Accuracy failures rarely have a restriction: a faster wrong answer is not a service. One exception worth discussing: sending a weak class (the 8s) to a person for checking is a restriction if the sheet allows it.</p></aside>
+</section>
+
+<section class="slide" id="evidence" data-lo="LO6" data-label="Evidence" data-minutes="3">
+  <div class="kicker">Evidence per line</div>
+  <h2>Each line of the sheet needs its own evidence, measured the way the course taught it</h2>
+  <ul class="bullets">
+    <li>Latency: p50 and p99 at the stated rate, five runs, conditions written down.</li>
+    <li>Accuracy: overall and per class, on the held-out split, before and after each change.</li>
+    <li>Memory: the measured peak, beside the estimate made before.</li>
+    <li>Energy: a range with its source.</li>
+  </ul>
+  <aside class="notes"><p>The estimate before the measurement is part of the evidence: the capstone rubric gives it its own weight. A measured number that nobody predicted cannot show whether the engineer understands the system.</p></aside>
+</section>
+
+<section class="slide" id="memo-shape" data-lo="LO6" data-label="The memo" data-minutes="3">
+  <div class="kicker">The memo</div>
+  <h2>One page: the answer per target first, then the evidence, the limits, and what would change the answer</h2>
+  <div class="flow">
+    <div class="step c-teal"><b>1 · Answer</b>Ship, restrict or hold, per target</div>
+    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · Evidence</b>Each requirement: value, limit, pass</div>
+    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · Limits</b>What was not measured; what would change it</div>
+  </div>
+  <aside class="notes"><p>The capstone's memo template in labs/capstone/ has these three parts and a signature block. Write it for the operations lead, who has ten minutes and no notebook.</p></aside>
+</section>
+
+<section class="slide" id="who-decides" data-lo="LO6" data-label="Who decides" data-minutes="2">
+  <div class="kicker">Segregation of duties</div>
+  <h2>The engineer recommends; the owner of the requirement decides and signs</h2>
+  <ul class="bullets">
+    <li>The memo says "recommended by" and "decided by": two different roles.</li>
+    <li>The engineer who measured does not also approve.</li>
+  </ul>
+  <aside class="notes"><p>In the capstone the participant writes the recommendation; the assessor plays the operations lead in the defence.</p></aside>
+</section>
+
+<section class="slide" id="standin-honesty" data-lo="LO6" data-label="Stand-ins" data-minutes="2">
+  <div class="kicker">Honest stand-ins</div>
+  <h2>A stand-in shows the direction of a result, not its size: state what it is wherever you use it</h2>
+  <ul class="bullets">
+    <li>One thread on a laptop is not a single-board computer's core or memory system.</li>
+    <li>A memory meter counts the framework's tensors, not the whole process.</li>
+  </ul>
+  <aside class="notes"><p>The capstone rubric rewards a stated gap, not a hidden one. A memo that says "measured on the stand-in; expect the board to be slower" is stronger than one that claims a board result it does not have.</p></aside>
+</section>
+
+<section class="slide" id="capstone-brief" data-lo="LO6" data-label="Capstone" data-minutes="4">
+  <div class="kicker">The capstone</div>
+  <h2>One model, two targets, a benchmark report and a ship, restrict or hold memo, defended in ten minutes</h2>
   <div class="cols cols-2">
     <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
+      <li>The box reader, or a variant of it, on LP-1 and on the notebook GPU or a provided board.</li>
+      <li>Estimate first, then measure; five runs; per-class accuracy; an energy range.</li>
+      <li>Five minutes of talk; five in which the assessor names one benchmark to re-run live, and asks.</li>
     </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-navy"><h4>Rubric</h4><p class="small mb0">Requirement on both targets 25 · benchmark method 20 · compression or acceleration measured 20 · estimate and gap 15 · memo with energy and limits 20</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>The brief and the requirement sheet are in labs/capstone/. The tracked build (120 minutes) happens between today and the capstone day. Remind participants that the live re-run must work from their repository on the assessor's request: rehearse it.</p></aside>
 </section>
 
-<section class="slide" id="s4-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="check-decision" data-lo="LO6" data-label="Checkpoint" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>Ship, restrict or hold?</h2>
+  <div class="quiz" data-type="single" data-lo="LO6">
+    <p class="lead">On the board, a model meets the accuracy and memory musts. Its p99 is 130 ms at the required 40 requests per second, against a must of 100 ms; at 25 per second it is 85 ms. The sheet allows a rate cap. Energy, a should, was not measured.</p>
+    <div class="opts">
+      <div class="opt" data-why="A must fails at the required rate; shipping would break the requirement">Ship: accuracy and memory pass</div>
+      <div class="opt" data-why="A missing should is reported in the memo; it does not decide">Hold until energy is measured</div>
+      <div class="opt" data-ok>Restrict to at most 25 requests per second, and report energy as not measured</div>
+      <div class="opt" data-why="Accuracy and memory pass; the only failure has a restriction the sheet allows">Hold: a must failed</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The only failing must has an allowed restriction that the model meets; the should is reported, not decisive.</div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>Answer C. Ask who signs the restriction (the operations lead) and who enforces it (operations, with a rate limit in front of the service).</p></aside>
 </section>
 
 <section class="slide lab" id="lab-4-4" data-auto="lab" data-lab="4.4">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>AI-tutor. Practice on the row-order model, not on the capstone's box reader. The results table holds practice figures; the stand-in measurement is real. Check that each memo says "recommended by" and "decided by" with two different roles. Use the last minutes for capstone plans: each participant should leave with two targets and a list of measurements.</p></aside>
 </section>
 
-<section class="slide" id="wrap-up">
-  <div class="kicker">Day 4 · wrap-up</div>
-  <h2>Three things to keep</h2>
-  <div class="cols cols-3">
-    <div class="card c-teal"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-coral"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-purple"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
+<section class="slide" id="course-recap" data-label="Four days" data-minutes="2">
+  <div class="kicker">The course in one line</div>
+  <h2>Estimate, measure, change one thing, measure again, and decide with the evidence</h2>
+  <div class="cols cols-4 gap-s">
+    <div class="card c-teal"><h4>Day 1</h4><p class="small mb0">Roofs and the binding constraint.</p></div>
+    <div class="card c-cyan"><h4>Day 2</h4><p class="small mb0">Overhead, memory, input.</p></div>
+    <div class="card c-purple"><h4>Day 3</h4><p class="small mb0">Smaller, faster, defended.</p></div>
+    <div class="card c-coral"><h4>Day 4</h4><p class="small mb0">Served, priced, decided.</p></div>
   </div>
+  <aside class="notes"><p>Ask each table which day's method they will use first at work. The capstone uses all four.</p></aside>
 </section>
 
-<section class="slide dark" id="next" data-label="Next">
-  <div class="kicker">Next</div>
-  <h2>Capstone: Capstone project presentations</h2>
-  <p class="lead">REPLACE: what participants prepare before then; unfinished labs can be finished at home</p>
-  <aside class="notes">REPLACE: accounts, installs or reading participants need before the next unit</aside>
+<section class="slide" id="wrap-up" data-label="Wrap-up" data-minutes="2">
+  <div class="kicker">Day 4 · what to keep</div>
+  <h2>Three things to keep from today</h2>
+  <div class="cols cols-3">
+    <div class="card c-teal"><h4>Stay left of the knee</h4><p class="small mb0">A latency is a percentile at a rate; the tail rises first.</p></div>
+    <div class="card c-cyan"><h4>Share the call, keep the cache</h4><p class="small mb0">Batch within the budget; never recompute what was read.</p></div>
+    <div class="card c-coral"><h4>Decide with ranges</h4><p class="small mb0">Energy and latency as ranges, a decision per target, signed by its owner.</p></div>
+  </div>
+  <aside class="notes"><p>Close the teaching days. Next: DEV-OPS-201 takes the service into operations; DEV-INF-302 to 304 go deeper on accelerators, device runtimes and energy on devices, and DEV-INF-401 on large-model serving.</p></aside>
+</section>
+
+<section class="slide dark" id="next" data-label="Next" data-minutes="2">
+  <div class="kicker">Before the capstone day</div>
+  <h2>Next: build the capstone on two targets, then defend it in ten minutes</h2>
+  <ul class="bullets">
+    <li>Tracked build (120 minutes): labs/capstone/BRIEF.md and the requirement sheet.</li>
+    <li>Commit the run logs, the benchmark report and the memo; rehearse one live re-run.</li>
+    <li>Keep the run log of Lab 4.2: it is graded.</li>
+  </ul>
+  <aside class="notes"><p>The capstone day: opening, final preparation, twelve defences of ten minutes with changeovers, review, and the follow-up brief. The follow-up task is tracked after the course.</p></aside>
 </section>

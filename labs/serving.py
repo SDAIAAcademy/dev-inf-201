@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import atexit
 import json
 import os
 import socket
@@ -43,7 +44,7 @@ def build_app(args):
     app = FastAPI()
     pool = ThreadPoolExecutor(max_workers=1)
     info = {"model": args.model, "max_batch": args.max_batch, "max_wait_ms": args.max_wait_ms,
-            "threads": args.threads, "cache": args.cache, "fallback": False, "batches": 0, "items": 0}
+            "threads": args.threads, "cache": args.cache, "fallback": False, "batches": 0, "items": 0, "busy_s": 0.0}
 
     if args.model == "reader":
         model = U.BoxNet(args.width)
@@ -94,12 +95,14 @@ def build_app(args):
                 except asyncio.TimeoutError:
                     break
             items = [it for b in batch for it in b[0]]
+            t_run = time.perf_counter()
             try:
                 out = await loop.run_in_executor(pool, run, items)
             except Exception as e:  # pass the error to every waiting request
                 for _, fut in batch:
                     fut.set_exception(e)
                 continue
+            info["busy_s"] += time.perf_counter() - t_run  # time the model was working
             info["batches"] += 1
             info["items"] += len(items)
             k = 0
@@ -147,7 +150,7 @@ def main(argv=None):
 
     app = build_app(args)
     print(f"READY {args.port}", flush=True)
-    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning", timeout_keep_alive=120)
 
 
 # ---------------------------------------------------------------- the client side
@@ -178,6 +181,7 @@ class Server:
             cmd += [f"--{k.replace('_', '-')}", str(v)]
         env = {**os.environ, "PYTHONUNBUFFERED": "1"}
         self.proc = subprocess.Popen(cmd, cwd=HERE, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        atexit.register(self.__exit__, None, None, None)  # stopped even if a later cell fails
         t0 = time.time()
         while time.time() - t0 < self.timeout:
             if self.proc.poll() is not None:
@@ -207,58 +211,98 @@ class Server:
         return False
 
 
-async def _load(url, payloads, mode, concurrency, rate, n, seed, timeout):
-    import httpx
-    import numpy as np
-
-    lat, errors, starts = [], 0, []
-    limits = httpx.Limits(max_connections=max(64, concurrency))
-    async with httpx.AsyncClient(timeout=timeout, limits=limits) as client:
-        async def one(i):
-            nonlocal errors
-            t = time.perf_counter()
-            try:
-                resp = await client.post(url, json=payloads[i % len(payloads)])
-                resp.raise_for_status()
-                lat.append(time.perf_counter() - t)
-            except Exception:
-                errors += 1
-
-        t0 = time.perf_counter()
-        if mode == "closed":  # each of `concurrency` clients sends its next request when the last returns
-            counter = iter(range(n))
-
-            async def client_loop():
-                for i in counter:
-                    await one(i)
-
-            await asyncio.gather(*(client_loop() for _ in range(concurrency)))
-        else:  # open loop: Poisson arrivals at `rate` per second, whatever the server does
-            gaps = np.random.default_rng(seed).exponential(1 / rate, n)
-            tasks, due = [], t0
-            for i in range(n):
-                due += gaps[i]
-                await asyncio.sleep(max(0.0, due - time.perf_counter()))
-                tasks.append(asyncio.create_task(one(i)))
-            await asyncio.gather(*tasks)
-        wall = time.perf_counter() - t0
-    return lat, errors, wall
-
-
 def load(url, payloads, mode="closed", concurrency=1, rate=None, n=200, seed=2027, timeout=30.0) -> dict:
     """Send n requests and return latencies (s), errors, wall time and throughput.
 
-    Runs its own event loop in a thread, so it works in a script and in a notebook alike."""
-    out = {}
+    closed: `concurrency` clients, each sending its next request when its last one returns.
+    open:   requests due at Poisson arrival times at `rate` per second, whatever the server does;
+            a pool of client threads sends them, and each latency is counted from the moment the
+            request was due, so a request that waited for a free client thread counts that wait.
+    Every client thread keeps one connection open (keep-alive). Plain threads and the standard
+    library's HTTP client: they work the same in a script and in a notebook."""
+    import http.client
+    import queue
+    from urllib.parse import urlsplit
 
-    def target():
-        out["res"] = asyncio.run(_load(url, payloads, mode, concurrency, rate, n, seed, timeout))
+    import numpy as np
 
-    th = threading.Thread(target=target)
-    th.start()
-    th.join()
-    lat, errors, wall = out["res"]
-    return {"latencies": lat, "errors": errors, "wall_s": wall, "throughput_rps": len(lat) / wall,
+    u = urlsplit(url)
+    bodies = [json.dumps(p).encode() for p in payloads]
+    headers = {"Content-Type": "application/json"}
+    lat, errors, lock = [], [0], threading.Lock()
+
+    def send(conn, i):
+        conn.request("POST", u.path, bodies[i % len(bodies)], headers)
+        resp = conn.getresponse()
+        resp.read()
+        if resp.status != 200:
+            raise RuntimeError(f"status {resp.status}")
+
+    def connect():
+        return http.client.HTTPConnection(u.hostname, u.port, timeout=timeout)
+
+    def attempt(conn, i, since):
+        for retry in (False, True):  # a kept-alive connection the server has closed is opened again, once
+            try:
+                send(conn, i)
+                with lock:
+                    lat.append(time.perf_counter() - since)
+                return conn
+            except (http.client.RemoteDisconnected, ConnectionError) if not retry else Exception:
+                conn.close()
+                conn = connect()
+            except Exception:
+                break
+        with lock:
+            errors[0] += 1
+        conn.close()
+        return connect()
+
+    t0 = time.perf_counter()
+    if mode == "closed":
+        counter = iter(range(n))
+
+        def client():
+            conn = connect()
+            while True:
+                with lock:
+                    i = next(counter, None)
+                if i is None:
+                    break
+                conn = attempt(conn, i, time.perf_counter())
+            conn.close()
+
+        threads = [threading.Thread(target=client) for _ in range(concurrency)]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join()
+    else:
+        due_q: queue.Queue = queue.Queue()
+
+        def client():
+            conn = connect()
+            while (job := due_q.get()) is not None:
+                conn = attempt(conn, *job)
+            conn.close()
+
+        threads = [threading.Thread(target=client) for _ in range(max(concurrency, min(n, 64)))]
+        for th in threads:
+            th.start()
+        gaps = np.random.default_rng(seed).exponential(1 / rate, n)
+        due = time.perf_counter()
+        for i in range(n):
+            due += gaps[i]
+            wait = due - time.perf_counter()
+            if wait > 0:
+                time.sleep(wait)
+            due_q.put((i, due))
+        for _ in threads:
+            due_q.put(None)
+        for th in threads:
+            th.join()
+    wall = time.perf_counter() - t0
+    return {"latencies": lat, "errors": errors[0], "wall_s": wall, "throughput_rps": len(lat) / wall,
             "mode": mode, "concurrency": concurrency, "rate": rate, "n": n}
 
 

@@ -555,6 +555,22 @@ def measure_peak_flops(n: int | None = None, reps: int = 7) -> float:
     return r(2 * n**3 / np.median(t) / 1e9, 3)
 
 
+def power_counter():
+    """A package energy counter this user can read, as a function returning joules, or None.
+
+    Linux exposes the processor's running energy total under /sys/class/powercap (often readable
+    only by an administrator); Windows and macOS give an ordinary user no such counter. Without
+    one, state a power assumption with a range instead."""
+    base = Path("/sys/class/powercap")
+    for f in sorted(base.glob("*:0/energy_uj")) if base.exists() else []:
+        try:
+            int(f.read_text())
+        except (OSError, ValueError):
+            continue
+        return lambda f=f: int(f.read_text()) / 1e6
+    return None
+
+
 # ---------------------------------------------------------------- the row-order model
 DIGITS, SEP, PAD = 10, 10, 11
 VOCAB = 12
@@ -803,8 +819,9 @@ class fallback:
         return (q - zero) * scale
 
     @staticmethod
-    def kv_generate(model, prompt, n_new):
-        """Greedy generation with a key-value cache: the prompt once, then one token at a time."""
+    def kv_generate(model, prompt, n_new, cache_out=None):
+        """Greedy generation with a key-value cache: the prompt once, then one token at a time.
+        If cache_out is a list, the final (keys, values) of each layer are appended to it."""
         with torch.no_grad():
             caches = [None] * len(model.blocks)
             x, start, out = model.embed(prompt), 0, []
@@ -821,4 +838,6 @@ class fallback:
                 out.append(nxt)
                 start += x.shape[1]
                 x = model.embed(nxt, start)
+            if cache_out is not None:
+                cache_out.extend(caches)
             return torch.cat(out, 1)
