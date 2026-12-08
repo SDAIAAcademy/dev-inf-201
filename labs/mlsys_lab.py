@@ -86,6 +86,17 @@ def machine() -> dict:
     return info
 
 
+def compiler() -> str | None:
+    """The C++ compiler the default compile backend would use, or None (it then fails at the first call)."""
+    import shutil
+
+    names = ("cl",) if platform.system() == "Windows" else (os.environ.get("CXX", ""), "g++", "clang++", "c++")
+    for n in names:
+        if n and shutil.which(n):
+            return Path(shutil.which(n)).name
+    return None
+
+
 def pyplot():
     """matplotlib.pyplot, drawing inline in a notebook and to files only when run as a script."""
     import matplotlib
@@ -222,6 +233,34 @@ class TensorBoxes(torch.utils.data.Dataset):
         return self.X[k], int(self.y[k])
 
 
+class worker_safe:
+    """Worker processes on Windows and macOS start a fresh interpreter that re-runs the main script.
+    Inside this block they do not, as in a notebook: data loader workers then only import this
+    module. Use it around any loop over a DataLoader with num_workers > 0 when a lab runs as a script."""
+
+    def __enter__(self):
+        main = sys.modules.get("__main__")
+        self._file = main.__dict__.pop("__file__", None) if main is not None else None
+        return self
+
+    def __exit__(self, *exc):
+        if self._file is not None:
+            sys.modules["__main__"].__file__ = self._file
+        return False
+
+
+def shift_boxes(x: torch.Tensor, seed: int) -> torch.Tensor:
+    """The course's batch version of the one-pixel shift (used by the safety net of Lab 2.4)."""
+    g = torch.Generator().manual_seed(seed)
+    n, s = x.shape[0], x.shape[-1]
+    pad = F.pad(x, (1, 1, 1, 1), mode="replicate")
+    dx, dy = torch.randint(0, 3, (n,), generator=g), torch.randint(0, 3, (n,), generator=g)
+    rows = (dy.view(n, 1) + torch.arange(s).view(1, s)).view(n, 1, s, 1).expand(n, 1, s, s + 2)
+    pad = pad.gather(2, rows)
+    cols = (dx.view(n, 1) + torch.arange(s).view(1, s)).view(n, 1, 1, s).expand(n, 1, s, s)
+    return pad.gather(3, cols)
+
+
 # ---------------------------------------------------------------- the box reader
 class BoxNet(nn.Module):
     """The box reader: three convolutions and a two-layer head. width scales every layer."""
@@ -320,18 +359,19 @@ class MemoryMeter:
 
     On a CPU it follows every tensor the framework creates and frees (a dispatch mode), so it
     measures what the framework allocates, not what the operating system reports. On a CUDA
-    device it reads the allocator's own counters. static_bytes counts tensors that already exist
-    (weights, optimiser state). With limit_mib set it raises MemoryLimitError, the course's
-    stand-in for running out of memory on the target."""
+    device (device="cuda") it reads the allocator's own counters. static_bytes counts tensors that
+    already exist (weights, optimiser state). With limit_mib set it raises MemoryLimitError, the
+    course's stand-in for running out of memory on the target."""
 
-    def __init__(self, limit_mib: float | None = None, static_bytes: int = 0):
+    def __init__(self, limit_mib: float | None = None, static_bytes: int = 0, device: str = "cpu"):
         self.limit = None if limit_mib is None else limit_mib * 2**20
         self.static = static_bytes
+        self.cuda = device == "cuda"
         self.cur = self.peak = 0
         self._mode = None
 
     def __enter__(self):
-        if DEVICE.type == "cuda":
+        if self.cuda:
             torch.cuda.synchronize()
             torch.cuda.reset_peak_memory_stats()
             self._base = torch.cuda.memory_allocated()
@@ -375,7 +415,7 @@ class MemoryMeter:
         weakref.finalize(st, free)
 
     def __exit__(self, *exc):
-        if DEVICE.type == "cuda":
+        if self.cuda:
             torch.cuda.synchronize()
             self.peak = torch.cuda.max_memory_allocated() - self._base
             if self.limit is not None and exc[0] is None and self.static + self.peak > self.limit:
@@ -655,13 +695,14 @@ class fallback:
 
     @staticmethod
     def budget(model, batch, opt_slots=2, bytes_per=4, size=None):
-        """Weights, gradients, optimiser state and saved activations of BoxNet, in bytes."""
+        """Weights, gradients, optimiser state and the activations autograd saves for BoxNet, in bytes."""
         size = size or SIZE
         P = n_params(model)
         c1, c2, c3 = model.conv1.out_channels, model.conv2.out_channels, model.conv3.out_channels
-        s, h = size, size // 2
-        acts = batch * (1 * s * s + c1 * s * s * 2 + c2 * s * s * 2 + c2 * h * h + c3 * h * h * 2
-                        + c3 * (h // 2) ** 2 + 64 * 2) * bytes_per
+        s, h, q = size * size, (size // 2) ** 2, (size // 4) ** 2
+        kept = 1 * s + c1 * s + c2 * s + c2 * h + c3 * h + c3 * q + 64 + 10  # input, ReLU outputs, pool outputs, head
+        index = c2 * h + c3 * q  # where each maximum came from, 8-byte integers
+        acts = batch * (kept * bytes_per + index * 8)
         return {"weights": P * 4, "gradients": P * 4, "optimiser": opt_slots * P * 4, "activations": acts}
 
     @staticmethod
