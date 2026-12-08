@@ -153,7 +153,7 @@
     <li>The simulation drew the shape; the real knee came earlier when the machine got busier.</li>
     <li>The model ran for only part of each request: the rest was the HTTP work around it.</li>
   </ul>
-  <aside class="notes"><p>On the build machine (shared with other work) the median p99 went from about 29 ms at 0.3 of capacity to about 180 ms at 0.85, where the simulation predicted about 50; capacity measured at the start was not the capacity at the end. Ask for two safe rates from two machines and why they differ. Then: the model was busy only part of the time per request; batching is one way to make each call do more of the useful work.</p></aside>
+  <aside class="notes"><p>Two full runs on the build machine (shared with other work) measured a capacity of 264 and 409 boxes per second; the median p99 was about 29 ms at 0.3 of capacity in both, and about 180 ms and 44 ms at 0.85, where the simulation said about 52 and 32. Capacity measured at the start was not the capacity at the end. Ask for two safe rates from two machines and why they differ. Then: the model was busy only part of the time per request; batching is one way to make each call do more of the useful work.</p></aside>
 </section>
 
 <section class="slide" id="why-batch" data-lo="LO5" data-label="Why batch" data-minutes="3">
