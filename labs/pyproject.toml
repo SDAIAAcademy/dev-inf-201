@@ -1,0 +1,22 @@
+[project]
+name = "dev-inf-201-labs"
+version = "2027.1.0"
+description = "Labs of DEV-INF-201 Machine Learning Systems on One Machine (SDAIA Academy)"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "torch>=2.9",
+    "numpy>=2",
+    "scikit-learn>=1.6",
+    "numba>=0.61",
+    "matplotlib>=3.9",
+    "pillow>=11",
+    "fastapi>=0.115",
+    "uvicorn>=0.34",
+    "httpx>=0.28",
+]
+
+[dependency-groups]
+dev = ["jupyterlab>=4", "nbclient>=0.10", "ipykernel>=6"]
+
+[tool.uv]
+package = false

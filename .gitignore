@@ -34,3 +34,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 /*.log
+
+# Run outputs of the labs (trained reference states, logs, charts)
+labs/artifacts/

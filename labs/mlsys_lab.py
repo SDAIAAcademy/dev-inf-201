@@ -1,0 +1,559 @@
+"""Shared helpers of the DEV-INF-201 labs (imported as U).
+
+The case: the field survey contractor (fictional, unnamed) reads handwritten digit boxes on
+scanned tally sheets with a small classifier, the box reader, and re-orders rows of readings
+with a small decoder-only transformer, the row-order model.
+
+Data: the UCI Optical Recognition of Handwritten Digits data (Alpaydin and Kaynak, CC BY 4.0),
+in the copy that ships with scikit-learn (1,797 boxes of 8x8 counts from 0 to 16). Nothing is
+downloaded and nothing of it is committed. The rows of the row-order model are synthetic.
+
+Quick mode: DINF_QUICK=1 makes every lab small enough for a few minutes on a laptop CPU.
+Work files go to labs/artifacts/ (or DINF_WORK); git ignores them.
+"""
+from __future__ import annotations
+
+import io
+import json
+import math
+import os
+import platform
+import statistics
+import sys
+import time
+import weakref
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+QUICK = os.environ.get("DINF_QUICK") == "1"
+LABS = Path(__file__).resolve().parent
+WORK = Path(os.environ.get("DINF_WORK", LABS / "artifacts"))
+WORK.mkdir(parents=True, exist_ok=True)
+SEED = 2027
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+FALLBACKS: list[str] = []
+
+
+def pick(full, quick):
+    """The full value, or the small one in quick mode."""
+    return quick if QUICK else full
+
+
+SIZE = pick(32, 16)  # side of a box crop in pixels
+
+
+def r(x, digits=4):
+    """Round to a few significant digits, so no printed or saved number carries a long digit run."""
+    if x is None or isinstance(x, (str, bool, int, np.integer)):
+        return int(x) if isinstance(x, np.integer) else x
+    if isinstance(x, (list, tuple)):
+        return [r(v, digits) for v in x]
+    if isinstance(x, dict):
+        return {k: r(v, digits) for k, v in x.items()}
+    x = float(x)
+    if x == 0 or not math.isfinite(x):
+        return x
+    return round(x, max(0, digits - 1 - int(math.floor(math.log10(abs(x))))))
+
+
+def used_fallback(name: str):
+    """Record that a safety net supplied the course's version of an exercise."""
+    FALLBACKS.append(name)
+    print(f"[fallback] the course's version of '{name}' was used; your run log records it")
+
+
+def machine() -> dict:
+    """What this run ran on, without vendor strings: what a benchmark report must state."""
+    arch = platform.machine().lower()
+    arch = {"amd64": "x86-64", "x86_64": "x86-64", "aarch64": "arm64"}.get(arch, arch)
+    info = {
+        "os": platform.system(),
+        "arch": arch,
+        "logical_cpus": os.cpu_count(),
+        "torch_threads": torch.get_num_threads(),
+        "python": platform.python_version(),
+        "torch": torch.__version__.split("+")[0],
+        "accelerator": "cuda" if torch.cuda.is_available() else "none",
+        "quick_mode": QUICK,
+    }
+    if torch.cuda.is_available():
+        p = torch.cuda.get_device_properties(0)
+        info["accelerator_memory_gib"] = r(p.total_memory / 2**30, 3)
+    return info
+
+
+def save_log(name: str, record: dict) -> Path:
+    """Write a run log (JSON, numbers rounded) to the work folder and return its path."""
+    rec = {"machine": machine(), "fallbacks_used": sorted(set(FALLBACKS)), **record}
+    path = WORK / f"{name}.json"
+    path.write_text(json.dumps(r(rec), indent=2), encoding="utf-8")
+    print("run log written:", path.relative_to(LABS).as_posix() if path.is_relative_to(LABS) else path.name)
+    return path
+
+
+# ---------------------------------------------------------------- data: the digit boxes
+def _digits():
+    from sklearn.datasets import load_digits
+
+    d = load_digits()
+    return d.images.astype(np.uint8), d.target.astype(np.int64)
+
+
+MINORITY = 8          # the digit the training split keeps only about a third of (planted)
+MINORITY_KEEP = 0.35
+
+
+def split_indices():
+    """Fixed stratified split: 30% test (held out), 10% validation, the rest for training,
+    of which the minority digit keeps about a third."""
+    _, y = _digits()
+    rng = np.random.default_rng(SEED)
+    tr, va, te = [], [], []
+    for c in range(10):
+        idx = rng.permutation(np.flatnonzero(y == c))
+        n_te, n_va = round(0.3 * len(idx)), round(0.1 * len(idx))
+        te += idx[:n_te].tolist()
+        va += idx[n_te:n_te + n_va].tolist()
+        rest = idx[n_te + n_va:]
+        if c == MINORITY:
+            rest = rest[: round(MINORITY_KEEP * len(rest))]
+        tr += rest.tolist()
+    return np.array(sorted(tr)), np.array(sorted(va)), np.array(sorted(te))
+
+
+def to_crops(raw: np.ndarray, size: int | None = None) -> torch.Tensor:
+    """8x8 counts (0..16) to float crops of size x size in [0, 1], one channel."""
+    size = size or SIZE
+    x = torch.tensor(raw, dtype=torch.float32).unsqueeze(1) / 16.0
+    return F.interpolate(x, size=(size, size), mode="bilinear", align_corners=False)
+
+
+def load_boxes(size: int | None = None) -> dict:
+    """The three splits as tensors, plus the raw 8x8 counts of the test boxes (what a scanner sends)."""
+    raw, y = _digits()
+    tr, va, te = split_indices()
+    out = {}
+    for name, idx in (("train", tr), ("val", va), ("test", te)):
+        out["X" + name] = to_crops(raw[idx], size)
+        out["y" + name] = torch.tensor(y[idx])
+    out["raw_test"] = raw[te]
+    return out
+
+
+class SlowBoxes(torch.utils.data.Dataset):
+    """The box loader as first written (planted): every box is kept as PNG bytes and decoded,
+    resized and shifted in Python each time it is read."""
+
+    def __init__(self, split="train", size=None, augment=True):
+        from PIL import Image
+
+        raw, y = _digits()
+        idx = dict(zip(("train", "val", "test"), split_indices()))[split]
+        self.size, self.augment = size or SIZE, augment
+        self.items = []
+        for i in idx:
+            buf = io.BytesIO()
+            Image.fromarray((raw[i] * 15).astype(np.uint8)).save(buf, format="PNG")
+            self.items.append((buf.getvalue(), int(y[i])))
+
+    def __len__(self):
+        return len(self.items)
+
+    def __getitem__(self, k):
+        from PIL import Image
+
+        png, label = self.items[k]
+        img = Image.open(io.BytesIO(png)).convert("L").resize((self.size, self.size), Image.BILINEAR)
+        rows = [[img.getpixel((c, r_)) / 240.0 for c in range(self.size)] for r_ in range(self.size)]
+        if self.augment:  # a one-pixel shift, written as Python loops
+            g = np.random.default_rng(SEED + k)
+            dx, dy = int(g.integers(-1, 2)), int(g.integers(-1, 2))
+            rows = [[rows[min(max(r_ - dy, 0), self.size - 1)][min(max(c - dx, 0), self.size - 1)]
+                     for c in range(self.size)] for r_ in range(self.size)]
+        return torch.tensor(rows, dtype=torch.float32).unsqueeze(0), label
+
+
+class TensorBoxes(torch.utils.data.Dataset):
+    """Boxes decoded once and kept as one tensor."""
+
+    def __init__(self, X, y):
+        self.X, self.y = X, y
+
+    def __len__(self):
+        return len(self.y)
+
+    def __getitem__(self, k):
+        return self.X[k], int(self.y[k])
+
+
+# ---------------------------------------------------------------- the box reader
+class BoxNet(nn.Module):
+    """The box reader: three convolutions and a two-layer head. width scales every layer."""
+
+    def __init__(self, width: float = 1.0, size: int | None = None):
+        super().__init__()
+        size = size or SIZE
+        c1, c2, c3 = (max(1, int(round(k * width))) for k in (16, 32, 64))
+        self.width = width
+        self.conv1 = nn.Conv2d(1, c1, 3, padding=1)
+        self.conv2 = nn.Conv2d(c1, c2, 3, padding=1)
+        self.conv3 = nn.Conv2d(c2, c3, 3, padding=1)
+        self.fc1 = nn.Linear(c3 * (size // 4) ** 2, 64)
+        self.fc2 = nn.Linear(64, 10)
+
+    def features(self, x):
+        x = F.max_pool2d(F.relu(self.conv2(F.relu(self.conv1(x)))), 2)
+        return F.max_pool2d(F.relu(self.conv3(x)), 2)
+
+    def forward(self, x):
+        return self.fc2(F.relu(self.fc1(torch.flatten(self.features(x), 1))))
+
+
+def n_params(model) -> int:
+    return sum(p.numel() for p in model.parameters())
+
+
+def train(model, X, y, epochs=3, bs=64, lr=3e-3, seed=SEED, loss_fn=None, log_every=0):
+    """A plain training loop with a fixed seed; returns the loss of each epoch."""
+    torch.manual_seed(seed)
+    model.to(DEVICE).train()
+    opt = torch.optim.Adam(model.parameters(), lr=lr)
+    g = torch.Generator().manual_seed(seed)
+    losses = []
+    for ep in range(epochs):
+        perm = torch.randperm(len(y), generator=g)
+        tot, n = 0.0, 0
+        for i in range(0, len(y), bs):
+            j = perm[i:i + bs]
+            xb, yb = X[j].to(DEVICE), y[j].to(DEVICE)
+            out = model(xb)
+            loss = loss_fn(out, yb, xb) if loss_fn else F.cross_entropy(out, yb)
+            opt.zero_grad(set_to_none=True)
+            loss.backward()
+            opt.step()
+            tot, n = tot + loss.item() * len(j), n + len(j)
+        losses.append(tot / n)
+        if log_every and (ep + 1) % log_every == 0:
+            print(f"epoch {ep + 1}: loss {r(tot / n)}")
+    model.eval()
+    return losses
+
+
+def baseline(width: float = 1.0, epochs: int | None = None) -> BoxNet:
+    """The supplied reference state: the box reader trained with a fixed seed (cached)."""
+    epochs = epochs or pick(12, 4)
+    path = WORK / f"boxnet_w{width}_s{SIZE}_e{epochs}.pt"
+    model = BoxNet(width)
+    if path.exists():
+        model.load_state_dict(torch.load(path, map_location="cpu"))
+        return model.eval()
+    d = load_boxes()
+    t = time.perf_counter()
+    train(model, d["Xtrain"], d["ytrain"], epochs=epochs)
+    torch.save(model.cpu().state_dict(), path)
+    print(f"trained the reference box reader (width {width}, {epochs} epochs) in {r(time.perf_counter() - t, 3)} s")
+    return model.cpu().eval()
+
+
+@torch.no_grad()
+def evaluate(model, X, y, bs=256) -> dict:
+    """Overall and per-class accuracy, with the number of boxes per class."""
+    model.eval()
+    dev = next(model.parameters()).device if any(True for _ in model.parameters()) else torch.device("cpu")
+    pred = torch.cat([model(X[i:i + bs].to(dev)).argmax(1).cpu() for i in range(0, len(y), bs)])
+    per, n = [], []
+    for c in range(10):
+        m = y == c
+        n.append(int(m.sum()))
+        per.append(float((pred[m] == c).float().mean()) if m.any() else float("nan"))
+    return {"acc": r(float((pred == y).float().mean())), "per_class": r(per), "n_per_class": n}
+
+
+def state_bytes(model) -> int:
+    """Bytes of the tensors in a model's state dict, as stored."""
+    return sum(t.numel() * t.element_size() for t in model.state_dict().values() if torch.is_tensor(t))
+
+
+# ---------------------------------------------------------------- measurement
+class MemoryLimitError(RuntimeError):
+    pass
+
+
+class MemoryMeter:
+    """Live tensor memory during a block of code.
+
+    On a CPU it follows every tensor the framework creates and frees (a dispatch mode), so it
+    measures what the framework allocates, not what the operating system reports. On a CUDA
+    device it reads the allocator's own counters. static_bytes counts tensors that already exist
+    (weights, optimiser state). With limit_mib set it raises MemoryLimitError, the course's
+    stand-in for running out of memory on the target."""
+
+    def __init__(self, limit_mib: float | None = None, static_bytes: int = 0):
+        self.limit = None if limit_mib is None else limit_mib * 2**20
+        self.static = static_bytes
+        self.cur = self.peak = 0
+        self._mode = None
+
+    def __enter__(self):
+        if DEVICE.type == "cuda":
+            torch.cuda.synchronize()
+            torch.cuda.reset_peak_memory_stats()
+            self._base = torch.cuda.memory_allocated()
+            return self
+        from torch.utils._python_dispatch import TorchDispatchMode
+
+        meter = self
+
+        class _Mode(TorchDispatchMode):
+            live: dict = {}
+
+            def __torch_dispatch__(self, func, types, args=(), kwargs=None):
+                out = func(*args, **(kwargs or {}))
+                for o in (out if isinstance(out, (tuple, list)) else [out]):
+                    if isinstance(o, torch.Tensor):
+                        meter._add(o)
+                return out
+
+        self._live = {}
+        self._mode = _Mode()
+        self._mode.__enter__()
+        return self
+
+    def _add(self, t):
+        st = t.untyped_storage()
+        key, n = st.data_ptr(), st.nbytes()
+        if n == 0 or key in self._live:
+            return
+        self._live[key] = n
+        self.cur += n
+        if self.cur > self.peak:
+            self.peak = self.cur
+            if self.limit is not None and self.static + self.peak > self.limit:
+                raise MemoryLimitError(
+                    f"out of memory: {r((self.static + self.peak) / 2**20, 3)} MiB needed, limit {r(self.limit / 2**20, 3)} MiB")
+
+        def free(k=key, n=n, live=self._live):
+            if live.pop(k, None) is not None:
+                self.cur -= n
+
+        weakref.finalize(st, free)
+
+    def __exit__(self, *exc):
+        if DEVICE.type == "cuda":
+            torch.cuda.synchronize()
+            self.peak = torch.cuda.max_memory_allocated() - self._base
+            if self.limit is not None and exc[0] is None and self.static + self.peak > self.limit:
+                raise MemoryLimitError(f"out of memory: {r((self.static + self.peak) / 2**20, 3)} MiB needed")
+            return False
+        self._mode.__exit__(*exc)
+        return False
+
+    @property
+    def peak_mib(self):
+        return r((self.static + self.peak) / 2**20, 4)
+
+
+def tensors_bytes(tensors) -> int:
+    seen, total = set(), 0
+    for t in tensors:
+        st = t.untyped_storage()
+        if st.data_ptr() not in seen:
+            seen.add(st.data_ptr())
+            total += st.nbytes()
+    return total
+
+
+def optimizer_bytes(opt) -> int:
+    return tensors_bytes(v for s in opt.state.values() for v in s.values() if torch.is_tensor(v) and v.dim() > 0)
+
+
+def count_flops(fn) -> int:
+    """Floating-point operations of one call, counted by the framework (multiply and add count as two)."""
+    from torch.utils.flop_counter import FlopCounterMode
+
+    with FlopCounterMode(display=False) as fc:
+        fn()
+    return int(fc.get_total_flops())
+
+
+def sync():
+    if DEVICE.type == "cuda":
+        torch.cuda.synchronize()
+
+
+def timeit(fn, warmup: int = 5, reps: int = 50) -> np.ndarray:
+    """Seconds per call: warm-up calls first, then reps timed calls."""
+    for _ in range(warmup):
+        fn()
+    sync()
+    out = np.empty(reps)
+    for i in range(reps):
+        t = time.perf_counter()
+        fn()
+        sync()
+        out[i] = time.perf_counter() - t
+    return out
+
+
+def stats(samples) -> dict:
+    """Median, 90th and 99th percentile, mean and spread of a sample of times (in milliseconds)."""
+    a = np.asarray(samples, dtype=float) * 1e3
+    return r({"n": int(a.size), "median_ms": float(np.median(a)), "p90_ms": float(np.percentile(a, 90)),
+              "p99_ms": float(np.percentile(a, 99)), "mean_ms": float(a.mean()), "std_ms": float(a.std())})
+
+
+def measure_bandwidth(mib: int | None = None, reps: int = 7) -> float:
+    """Sustained memory bandwidth in GB/s: copy an array far larger than the caches (read + write)."""
+    mib = mib or pick(512, 128)
+    a = np.ones(mib * 2**20 // 8)
+    b = np.empty_like(a)
+    t = timeit(lambda: np.copyto(b, a), warmup=2, reps=reps)
+    return r(2 * a.nbytes / np.median(t) / 1e9, 3)
+
+
+def measure_peak_flops(n: int | None = None, reps: int = 7) -> float:
+    """Sustained compute in GFLOP/s: a large float32 matrix multiply in the vendor library."""
+    n = n or pick(2048, 1024)
+    a = np.random.default_rng(SEED).random((n, n), dtype=np.float32)
+    b = a.T.copy()
+    t = timeit(lambda: a @ b, warmup=2, reps=reps)
+    return r(2 * n**3 / np.median(t) / 1e9, 3)
+
+
+# ---------------------------------------------------------------- the row-order model
+DIGITS, SEP, PAD = 10, 10, 11
+VOCAB = 12
+ROW = 24  # boxes in one sheet row
+
+
+def make_rows(n: int, seed: int = SEED, row: int = ROW):
+    """Synthetic rows: n rows of digit readings, and the row in record order (reversed)."""
+    g = torch.Generator().manual_seed(seed)
+    read = torch.randint(0, DIGITS, (n, row), generator=g)
+    return read, read.flip(1)
+
+
+class Block(nn.Module):
+    def __init__(self, d, heads):
+        super().__init__()
+        self.heads = heads
+        self.ln1, self.ln2 = nn.LayerNorm(d), nn.LayerNorm(d)
+        self.qkv = nn.Linear(d, 3 * d)
+        self.proj = nn.Linear(d, d)
+        self.mlp = nn.Sequential(nn.Linear(d, 4 * d), nn.GELU(), nn.Linear(4 * d, d))
+
+    def split(self, t):  # (B, T, d) -> (B, heads, T, d/heads)
+        B, T, d = t.shape
+        return t.view(B, T, self.heads, d // self.heads).transpose(1, 2)
+
+    def attend(self, q, k, v, causal):
+        o = F.scaled_dot_product_attention(q, k, v, is_causal=causal)
+        B, H, T, hd = o.shape
+        return self.proj(o.transpose(1, 2).reshape(B, T, H * hd))
+
+    def forward(self, x):
+        q, k, v = self.qkv(self.ln1(x)).chunk(3, dim=-1)
+        x = x + self.attend(self.split(q), self.split(k), self.split(v), causal=True)
+        return x + self.mlp(self.ln2(x))
+
+
+class TinyDecoder(nn.Module):
+    """The row-order model: a small decoder-only transformer. forward() reads a whole sequence;
+    it keeps no cache."""
+
+    def __init__(self, d=64, heads=4, layers=2, max_len=2 * ROW + 1):
+        super().__init__()
+        self.d, self.heads, self.max_len = d, heads, max_len
+        self.tok = nn.Embedding(VOCAB, d)
+        self.pos = nn.Embedding(max_len, d)
+        self.blocks = nn.ModuleList(Block(d, heads) for _ in range(layers))
+        self.ln = nn.LayerNorm(d)
+        self.out = nn.Linear(d, VOCAB)
+
+    def embed(self, tokens, start=0):
+        pos = torch.arange(start, start + tokens.shape[1], device=tokens.device)
+        return self.tok(tokens) + self.pos(pos)
+
+    def forward(self, tokens):
+        x = self.embed(tokens)
+        for b in self.blocks:
+            x = b(x)
+        return self.out(self.ln(x))
+
+
+def prompt_of(read):
+    return torch.cat([read, torch.full((read.shape[0], 1), SEP)], 1)
+
+
+@torch.no_grad()
+def generate_nocache(model, prompt, n_new):
+    """Greedy generation that re-reads the whole sequence for every new token."""
+    seq = prompt
+    for _ in range(n_new):
+        nxt = model(seq)[:, -1].argmax(-1, keepdim=True)
+        seq = torch.cat([seq, nxt], 1)
+    return seq[:, prompt.shape[1]:]
+
+
+def baseline_decoder(steps: int | None = None) -> TinyDecoder:
+    """The supplied reference state of the row-order model, trained with a fixed seed (cached)."""
+    steps = steps or pick(1200, 300)
+    path = WORK / f"decoder_{steps}.pt"
+    model = TinyDecoder()
+    if path.exists():
+        model.load_state_dict(torch.load(path, map_location="cpu"))
+        return model.eval()
+    torch.manual_seed(SEED)
+    opt = torch.optim.AdamW(model.parameters(), lr=3e-3)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=3e-3, total_steps=steps)
+    t = time.perf_counter()
+    for s in range(steps):
+        read, rec = make_rows(64, seed=SEED + 1 + s)
+        seq = torch.cat([prompt_of(read), rec], 1)
+        logits = model(seq[:, :-1])
+        loss = F.cross_entropy(logits[:, ROW:].reshape(-1, VOCAB), seq[:, ROW + 1:].reshape(-1))
+        opt.zero_grad(set_to_none=True)
+        loss.backward()
+        opt.step()
+        sched.step()
+    torch.save(model.state_dict(), path)
+    print(f"trained the reference row-order model ({steps} steps) in {r(time.perf_counter() - t, 3)} s")
+    return model.eval()
+
+
+def row_accuracy(model, n=256, seed=SEED + 99, gen=None) -> dict:
+    """Share of rows put in record order without a single wrong box, and share of boxes right."""
+    read, rec = make_rows(n, seed=seed)
+    out = (gen or generate_nocache)(model, prompt_of(read), ROW)
+    return {"rows": r(float((out == rec).all(1).float().mean())), "boxes": r(float((out == rec).float().mean()))}
+
+
+# ---------------------------------------------------------------- fallbacks for the safety nets
+class fallback:
+    """The course's versions of a few exercises, used only when a participant's cell raises
+    NotImplementedError, so the later cells still run. Each use is recorded in the run log."""
+
+    @staticmethod
+    def kv_generate(model, prompt, n_new):
+        """Greedy generation with a key-value cache: the prompt once, then one token at a time."""
+        with torch.no_grad():
+            caches = [None] * len(model.blocks)
+            x, start, out = model.embed(prompt), 0, []
+            for step in range(n_new):
+                for i, b in enumerate(model.blocks):
+                    q, k, v = (b.split(t) for t in b.qkv(b.ln1(x)).chunk(3, dim=-1))
+                    if caches[i] is not None:
+                        k = torch.cat([caches[i][0], k], 2)
+                        v = torch.cat([caches[i][1], v], 2)
+                    caches[i] = (k, v)
+                    x = x + b.attend(q, k, v, causal=(step == 0))
+                    x = x + b.mlp(b.ln2(x))
+                nxt = model.out(model.ln(x[:, -1:])).argmax(-1)
+                out.append(nxt)
+                start += x.shape[1]
+                x = model.embed(nxt, start)
+            return torch.cat(out, 1)

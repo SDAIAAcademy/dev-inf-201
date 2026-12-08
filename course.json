@@ -1,416 +1,894 @@
 {
-  "$schema": "https://sdaiaacademy.github.io/engine/schemas/course.schema.json",
-  "engine": "1",
-  "id": "dev-inf-201",
-  "code": "DEV-INF-201",
-  "version": "2027.1.0",
-  "lang": "en",
-  "title": {
-    "en": "Machine Learning Systems on One Machine",
-    "ar": "أنظمة تعلم الآلة على جهاز واحد"
+ "$schema": "https://sdaiaacademy.github.io/engine/schemas/course.schema.json",
+ "engine": "1",
+ "id": "dev-inf-201",
+ "code": "DEV-INF-201",
+ "version": "2027.1.0",
+ "lang": "en",
+ "title": {
+  "en": "Machine Learning Systems on One Machine",
+  "ar": "أنظمة تعلم الآلة على جهاز واحد"
+ },
+ "tagline": "Estimate, then measure, then optimise one model's time and memory on a single machine, and serve it to a stated requirement",
+ "description": "Participants follow one small model from data to a served endpoint on a single machine and account for its time and memory. They estimate a workload with simple performance models, profile training and inference, fit a run into a memory limit, compress and accelerate the model, benchmark it honestly and serve it under load. Labs use a laptop CPU, a free notebook GPU and public data.",
+ "track": "ai-engineering",
+ "level": 200,
+ "audience": "Practitioners. Machine learning, MLOps and platform engineers and solution architects who run models on single machines, shared accelerator clusters, data centres or devices.",
+ "prerequisites": [
+  "FND-PRG-101 Python Programming for Data and AI",
+  "FND-AIC-101 How Machine Learning Works",
+  "Writes Python with array libraries from a terminal and a notebook",
+  "Has trained a small neural network in a deep learning framework",
+  "Explains processors, memory hierarchy and accelerators at the level of FND-PRG-105",
+  "Linear algebra and probability at the level of FND-MTH-101 and FND-MTH-103"
+ ],
+ "site": {
+  "url": "https://sdaiaacademy.github.io/dev-inf-201/",
+  "repo": "SDAIAAcademy/dev-inf-201"
+ },
+ "outcomes": [
+  {
+   "id": "LO1",
+   "text": "Compute a first-order time estimate with the roofline model and identify whether data, algorithm or machine binds the workload, given three described workloads with hardware figures",
+   "level": "Applied",
+   "evidence": "an estimate sheet naming each binding constraint, within a factor of two of the reference"
   },
-  "tagline": "REPLACE: one line under the title: what participants can do after the course",
-  "description": "Participants follow one small model from data to a served endpoint on a single machine and account for its time and memory. They estimate a workload with simple performance models, profile training and inference, fit a run into a memory limit, compress and accelerate the model, benchmark it honestly and serve it under load. Labs use a laptop CPU, a free notebook GPU and public data.",
-  "track": "ai-engineering",
-  "level": 200,
-  "audience": "Practitioners. Machine learning, MLOps and platform engineers and solution architects who run models on single machines, shared accelerator clusters, data centres or devices.",
-  "prerequisites": [
-    "FND-PRG-101 Python Programming for Data and AI",
-    "FND-AIC-101 How Machine Learning Works",
-    "Writes Python with array libraries from a terminal and a notebook",
-    "Has trained a small neural network in a deep learning framework",
-    "Explains processors, memory hierarchy and accelerators at the level of FND-PRG-105",
-    "Linear algebra and probability at the level of FND-MTH-101 and FND-MTH-103"
-  ],
-  "site": {
-    "url": "https://sdaiaacademy.github.io/dev-inf-201/",
-    "repo": "SDAIAAcademy/dev-inf-201"
+  {
+   "id": "LO2",
+   "text": "Measure where time goes in a training step and explain the gap from the estimate, given a small image classifier on a public dataset",
+   "level": "Applied",
+   "evidence": "a profile report splitting step time into data loading, compute and memory traffic"
   },
-  "outcomes": [
+  {
+   "id": "LO3",
+   "text": "Compute a training memory budget and apply mixed precision and activation checkpointing to fit a memory limit, given a model that runs out of memory at the target batch size",
+   "level": "Applied",
+   "evidence": "a budget table and a run log with peak memory under the limit"
+  },
+  {
+   "id": "LO4",
+   "text": "Apply quantisation, pruning and distillation and measure accuracy, size and latency for each variant, given the trained classifier and a held-out test set",
+   "level": "Applied",
+   "evidence": "a Pareto chart of at least four variants with overall and per-class accuracy"
+  },
+  {
+   "id": "LO5",
+   "text": "Prepare a fair benchmark with warm-up, repetitions, fixed inputs and latency percentiles, given a served model and a load generator",
+   "level": "Applied",
+   "evidence": "a benchmark report with median and 99th-percentile latency, throughput and variance over five runs"
+  },
+  {
+   "id": "LO6",
+   "text": "Deliver a served model that meets a stated requirement on two hardware targets and defend a ship, restrict or hold decision, given a requirement sheet for latency, memory and accuracy",
+   "level": "Performance",
+   "evidence": "a repository, a benchmark report and a decision memo defended live"
+  }
+ ],
+ "case_study": {
+  "name": "The field survey contractor (fictional)",
+  "summary": "A private contractor that runs paper-based field counts in one unnamed region: enumerators write counts in digit boxes on tally sheets, and a small classifier, the box reader, reads each scanned box on the office laptop and on a single-board computer at the scanning station; a small decoder-only transformer, the row-order model, re-orders rows of readings for the operations dashboard. The boxes are public data (the UCI handwritten digits that ship with scikit-learn, CC BY 4.0, loaded at run time and never committed) and the rows are synthetic; the company, its region, targets and people have no names, only roles and codes."
+ },
+ "format": "intensive",
+ "format_note": "Intensive: 4 teaching days and a capstone day, with guided pre-work and a tracked follow-up task",
+ "hours": {
+  "instruction": 9,
+  "lab": 11,
+  "guided_self_study": 8,
+  "assessment": 2,
+  "capstone": 6
+ },
+ "unit": "day",
+ "days": [
+  {
+   "id": "day1",
+   "kind": "day",
+   "title": "Estimates first",
+   "deck": "slides/day1.html",
+   "sessions": [
     {
-      "id": "LO1",
-      "text": "Compute a first-order time estimate with the roofline model and identify whether data, algorithm or machine binds the workload, given three described workloads with hardware figures",
-      "level": "Applied",
-      "evidence": "an estimate sheet naming each binding constraint, within a factor of two of the reference"
+     "title": "Deployment paradigms from data centre to microcontroller",
+     "minutes": 75,
+     "summary": "The same model meets five targets; memory, compute, bandwidth and power decide where it can run",
+     "outcomes": [
+      "Compare five deployment targets by memory, compute, bandwidth and power",
+      "Compute a model's weight and activation memory and check it fits a target",
+      "Bound the time per prediction from compute alone and compare it with a measurement"
+     ],
+     "lo": [
+      "LO1"
+     ],
+     "lab": {
+      "id": "1.1",
+      "title": "Place the box reader on five targets",
+      "minutes": 40,
+      "summary": "Addition to the entry's lab lines. count the box reader's parameters and operations, check which of five coded targets can hold it, bound its time per box on each, then measure it on your laptop.",
+      "href": "D1_1.ipynb",
+      "steps": [
+       {
+        "text": "Count parameters and bytes at three number formats",
+        "minutes": 6
+       },
+       {
+        "text": "Count the operations of one box with the framework's counter",
+        "minutes": 7
+       },
+       {
+        "text": "Check memory fit on the five targets",
+        "minutes": 8
+       },
+       {
+        "text": "Bound the time per box on each target",
+        "minutes": 10
+       },
+       {
+        "text": "Measure on this laptop and compare with the bound",
+        "minutes": 9
+       }
+      ],
+      "stretch": "Repeat the five-target table for the wide box reader and name the first target it no longer fits"
+     }
     },
     {
-      "id": "LO2",
-      "text": "Measure where time goes in a training step and explain the gap from the estimate, given a small image classifier on a public dataset",
-      "level": "Applied",
-      "evidence": "a profile report splitting step time into data loading, compute and memory traffic"
+     "title": "Roofline model and arithmetic intensity",
+     "minutes": 75,
+     "summary": "Two roofs, measured, and the arithmetic intensity that says which one a kernel hits",
+     "outcomes": [
+      "Measure a machine's compute roof and bandwidth roof",
+      "Compute the arithmetic intensity of a kernel by hand",
+      "Predict a kernel's time from the roofline and check it"
+     ],
+     "lo": [
+      "LO1"
+     ],
+     "lab": {
+      "id": "1.2",
+      "title": "Measure your roofs and place three kernels",
+      "minutes": 40,
+      "summary": "Addition to the entry's lab lines. measure this machine's bandwidth and compute roofs, work out the arithmetic intensity of three kernels by hand, predict their times and place them on your roofline.",
+      "href": "D1_2.ipynb",
+      "steps": [
+       {
+        "text": "Measure the bandwidth roof",
+        "minutes": 7
+       },
+       {
+        "text": "Measure the compute roof",
+        "minutes": 7
+       },
+       {
+        "text": "Arithmetic intensity of three kernels by hand (AI-off: first attempt)",
+        "minutes": 8
+       },
+       {
+        "text": "Predict, then time, each kernel",
+        "minutes": 10
+       },
+       {
+        "text": "Plot your roofline with the three points",
+        "minutes": 8
+       }
+      ],
+      "stretch": "Find the vector length at which the copy falls out of the cache and the bandwidth drops"
+     }
     },
     {
-      "id": "LO3",
-      "text": "Compute a training memory budget and apply mixed precision and activation checkpointing to fit a memory limit, given a model that runs out of memory at the target batch size",
-      "level": "Applied",
-      "evidence": "a budget table and a run log with peak memory under the limit"
+     "title": "Finding the binding constraint first",
+     "minutes": 75,
+     "summary": "Data, algorithm or machine: estimate first, then profile one step and explain the gap",
+     "outcomes": [
+      "Name whether data, algorithm or machine binds a described workload",
+      "Profile a training step with labelled regions",
+      "Split step time into data loading, compute and memory traffic and explain the gap from the estimate"
+     ],
+     "lo": [
+      "LO1",
+      "LO2"
+     ],
+     "lab": {
+      "id": "1.3",
+      "title": "Predict, then profile, a training step",
+      "minutes": 45,
+      "summary": "From the entry's lab lines: fill an estimate sheet for three described workloads, estimate one training step of the box reader here, then profile it and split step time into data loading, compute and memory traffic.",
+      "href": "D1_3.ipynb",
+      "steps": [
+       {
+        "text": "Estimate sheet for three described workloads (AI-off: first attempt)",
+        "minutes": 12
+       },
+       {
+        "text": "Estimate this machine's training step from operations and roofs",
+        "minutes": 6
+       },
+       {
+        "text": "Profile ten steps with labelled regions",
+        "minutes": 8
+       },
+       {
+        "text": "Split operator time into compute-bound and memory-bound",
+        "minutes": 9
+       },
+       {
+        "text": "Write the profile report and explain the gap",
+        "minutes": 10
+       }
+      ],
+      "stretch": "Record the same steps with a sampling profiler (py-spy) and compare what it sees with the framework's profiler"
+     }
     },
     {
-      "id": "LO4",
-      "text": "Apply quantisation, pruning and distillation and measure accuracy, size and latency for each variant, given the trained classifier and a held-out test set",
-      "level": "Applied",
-      "evidence": "a Pareto chart of at least four variants with overall and per-class accuracy"
-    },
-    {
-      "id": "LO5",
-      "text": "Prepare a fair benchmark with warm-up, repetitions, fixed inputs and latency percentiles, given a served model and a load generator",
-      "level": "Applied",
-      "evidence": "a benchmark report with median and 99th-percentile latency, throughput and variance over five runs"
-    },
-    {
-      "id": "LO6",
-      "text": "Deliver a served model that meets a stated requirement on two hardware targets and defend a ship, restrict or hold decision, given a requirement sheet for latency, memory and accuracy",
-      "level": "Performance",
-      "evidence": "a repository, a benchmark report and a decision memo defended live"
+     "title": "Tensors, operators and automatic differentiation",
+     "minutes": 75,
+     "summary": "What a framework builds when you call a layer, and what the backward pass costs and keeps",
+     "outcomes": [
+      "Read a tensor's shape, strides and storage and tell a view from a copy",
+      "Count the operations of a backward pass against its forward pass",
+      "Measure what automatic differentiation keeps for the backward pass"
+     ],
+     "lo": [
+      "LO2",
+      "LO3"
+     ],
+     "lab": {
+      "id": "1.4",
+      "title": "Inside one training step",
+      "minutes": 40,
+      "summary": "Addition to the entry's lab lines. walk the graph of one loss, count forward and backward operations per layer, list what autograd saves for the backward pass, and write the backward of a linear layer.",
+      "href": "D1_4.ipynb",
+      "steps": [
+       {
+        "text": "Views, strides and copies",
+        "minutes": 6
+       },
+       {
+        "text": "Walk the graph of one loss",
+        "minutes": 7
+       },
+       {
+        "text": "Forward and backward operations per layer",
+        "minutes": 8
+       },
+       {
+        "text": "What autograd saves, layer by layer",
+        "minutes": 9
+       },
+       {
+        "text": "Write the backward of a linear layer and check it",
+        "minutes": 10
+       }
+      ],
+      "stretch": "Check your linear backward against finite differences in double precision"
+     }
     }
-  ],
-  "case_study": {
-    "name": "REPLACE: the name of the fictional organisation every lab works on",
-    "summary": "REPLACE: two sentences on the case study and its synthetic data"
+   ],
+   "subtitle": "Five targets, two roofs, one training step predicted and then profiled"
   },
-  "format": "intensive",
-  "format_note": "Intensive: 4 teaching days and a capstone day, with guided pre-work and a tracked follow-up task",
-  "hours": {
-    "instruction": 9,
-    "lab": 11,
-    "guided_self_study": 8,
-    "assessment": 2,
-    "capstone": 6
-  },
-  "unit": "day",
-  "days": [
+  {
+   "id": "day2",
+   "kind": "day",
+   "title": "Frameworks and training",
+   "deck": "slides/day2.html",
+   "sessions": [
     {
-      "id": "day1",
-      "kind": "day",
-      "title": "REPLACE: the theme of this unit, in a few words",
-      "deck": "slides/day1.html",
-      "sessions": [
-        {
-          "title": "REPLACE: the title of Session 1",
-          "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
-          ],
-          "lo": [],
-          "lab": {
-            "id": "1.1",
-            "title": "REPLACE: what participants build in lab 1.1",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D1_1.ipynb"
-          }
-        },
-        {
-          "title": "REPLACE: the title of Session 2",
-          "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
-          ],
-          "lo": [],
-          "lab": {
-            "id": "1.2",
-            "title": "REPLACE: what participants build in lab 1.2",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D1_2.ipynb"
-          }
-        },
-        {
-          "title": "REPLACE: the title of Session 3",
-          "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
-          ],
-          "lo": [],
-          "lab": {
-            "id": "1.3",
-            "title": "REPLACE: what participants build in lab 1.3",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D1_3.ipynb"
-          }
-        },
-        {
-          "title": "REPLACE: the title of Session 4",
-          "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
-          ],
-          "lo": [],
-          "lab": {
-            "id": "1.4",
-            "title": "REPLACE: what participants build in lab 1.4",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D1_4.ipynb"
-          }
-        }
-      ]
+     "title": "Eager execution, graph capture and compilation",
+     "minutes": 75,
+     "summary": "Each eager call pays a fixed cost; capturing a graph and compiling it removes some of that cost and fuses work",
+     "outcomes": [
+      "Measure the fixed cost of one eager operator call",
+      "Capture a model as a graph and list its operators",
+      "Measure the first-call cost and the steady-state effect of compilation"
+     ],
+     "lo": [
+      "LO2"
+     ],
+     "lab": {
+      "id": "2.1",
+      "title": "Eager overhead and a captured graph",
+      "minutes": 40,
+      "summary": "Addition to the entry's lab lines. find the size below which an operator call is pure overhead, batch small calls into one, capture the box reader as a graph, and compile it where a compiler is available.",
+      "href": "D2_1.ipynb",
+      "steps": [
+       {
+        "text": "Time one operator at ten sizes and find the overhead floor",
+        "minutes": 8
+       },
+       {
+        "text": "Batch many small calls into one",
+        "minutes": 7
+       },
+       {
+        "text": "Capture the box reader as a graph and list its operators",
+        "minutes": 8
+       },
+       {
+        "text": "Compile, then time the first call and the steady state",
+        "minutes": 10
+       },
+       {
+        "text": "Name the regime of each measurement",
+        "minutes": 7
+       }
+      ],
+      "stretch": "Count the graph breaks when a Python condition depends on a tensor value"
+     }
     },
     {
-      "id": "day2",
-      "kind": "day",
-      "title": "REPLACE: the theme of this unit, in a few words",
-      "deck": "slides/day2.html",
-      "sessions": [
-        {
-          "title": "REPLACE: the title of Session 1",
-          "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
-          ],
-          "lo": [],
-          "lab": {
-            "id": "2.1",
-            "title": "REPLACE: what participants build in lab 2.1",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D2_1.ipynb"
-          }
-        },
-        {
-          "title": "REPLACE: the title of Session 2",
-          "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
-          ],
-          "lo": [],
-          "lab": {
-            "id": "2.2",
-            "title": "REPLACE: what participants build in lab 2.2",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D2_2.ipynb"
-          }
-        },
-        {
-          "title": "REPLACE: the title of Session 3",
-          "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
-          ],
-          "lo": [],
-          "lab": {
-            "id": "2.3",
-            "title": "REPLACE: what participants build in lab 2.3",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D2_3.ipynb"
-          }
-        },
-        {
-          "title": "REPLACE: the title of Session 4",
-          "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
-          ],
-          "lo": [],
-          "lab": {
-            "id": "2.4",
-            "title": "REPLACE: what participants build in lab 2.4",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D2_4.ipynb"
-          }
-        }
-      ]
+     "title": "Training memory",
+     "minutes": 75,
+     "summary": "Weights, gradients, optimiser state and saved activations: a budget by hand, then measured",
+     "outcomes": [
+      "Budget the memory of weights, gradients and optimiser state",
+      "Budget the activations saved for the backward pass",
+      "Measure peak memory at three batch sizes and explain each gap"
+     ],
+     "lo": [
+      "LO3"
+     ],
+     "lab": {
+      "id": "2.2",
+      "title": "A memory budget by hand, then measured",
+      "minutes": 40,
+      "summary": "Addition to the entry's lab lines. write the training memory budget of the box reader by hand, measure peak memory at three batch sizes, and read the activation cost per box from the slope.",
+      "href": "D2_2.ipynb",
+      "steps": [
+       {
+        "text": "Budget weights, gradients and optimiser state (AI-off: first attempt)",
+        "minutes": 8
+       },
+       {
+        "text": "Budget saved activations layer by layer (AI-off: first attempt)",
+        "minutes": 10
+       },
+       {
+        "text": "Measure peak memory at three batch sizes",
+        "minutes": 8
+       },
+       {
+        "text": "Fit peak memory against batch size and read the slope",
+        "minutes": 7
+       },
+       {
+        "text": "Explain each gap between budget and measurement",
+        "minutes": 7
+       }
+      ],
+      "stretch": "Compare the peak with plain gradient descent, with momentum and with Adam"
+     }
     },
     {
-      "id": "day3",
-      "kind": "day",
-      "title": "REPLACE: the theme of this unit, in a few words",
-      "deck": "slides/day3.html",
-      "sessions": [
-        {
-          "title": "REPLACE: the title of Session 1",
-          "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
-          ],
-          "lo": [],
-          "lab": {
-            "id": "3.1",
-            "title": "REPLACE: what participants build in lab 3.1",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D3_1.ipynb"
-          }
-        },
-        {
-          "title": "REPLACE: the title of Session 2",
-          "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
-          ],
-          "lo": [],
-          "lab": {
-            "id": "3.2",
-            "title": "REPLACE: what participants build in lab 3.2",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D3_2.ipynb"
-          }
-        },
-        {
-          "title": "REPLACE: the title of Session 3",
-          "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
-          ],
-          "lo": [],
-          "lab": {
-            "id": "3.3",
-            "title": "REPLACE: what participants build in lab 3.3",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D3_3.ipynb"
-          }
-        },
-        {
-          "title": "REPLACE: the title of Session 4",
-          "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
-          ],
-          "lo": [],
-          "lab": {
-            "id": "3.4",
-            "title": "REPLACE: what participants build in lab 3.4",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D3_4.ipynb"
-          }
-        }
-      ]
+     "title": "Mixed precision and activation checkpointing",
+     "minutes": 75,
+     "summary": "Two ways to cut activation memory, each with a price in time or accuracy",
+     "outcomes": [
+      "Apply mixed precision and measure memory, time and loss",
+      "Apply activation checkpointing and choose where to cut the segments",
+      "Fit a training run under a fixed memory limit with a run log to prove it"
+     ],
+     "lo": [
+      "LO3"
+     ],
+     "lab": {
+      "id": "2.3",
+      "title": "Fit a training run into a fixed memory limit",
+      "minutes": 45,
+      "summary": "From the entry's lab lines: the wide box reader runs out of a 128 MiB limit at batch 256; budget it, apply mixed precision and checkpointing, and train under the limit with a run log.",
+      "href": "D2_3.ipynb",
+      "steps": [
+       {
+        "text": "Run the target configuration and read the out-of-memory report",
+        "minutes": 5
+       },
+       {
+        "text": "Budget table: which term to cut (AI-off: first attempt)",
+        "minutes": 8
+       },
+       {
+        "text": "Mixed precision: measure peak, time and loss",
+        "minutes": 10
+       },
+       {
+        "text": "Checkpoint the convolution blocks and measure again",
+        "minutes": 10
+       },
+       {
+        "text": "Train under the limit and save the run log",
+        "minutes": 12
+       }
+      ],
+      "stretch": "Keep an effective batch of 256 with gradient accumulation at batch 64 and compare the peak"
+     }
     },
     {
-      "id": "day4",
-      "kind": "day",
-      "title": "REPLACE: the theme of this unit, in a few words",
-      "deck": "slides/day4.html",
-      "sessions": [
-        {
-          "title": "REPLACE: the title of Session 1",
-          "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
-          ],
-          "lo": [],
-          "lab": {
-            "id": "4.1",
-            "title": "REPLACE: what participants build in lab 4.1",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D4_1.ipynb"
-          }
-        },
-        {
-          "title": "REPLACE: the title of Session 2",
-          "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
-          ],
-          "lo": [],
-          "lab": {
-            "id": "4.2",
-            "title": "REPLACE: what participants build in lab 4.2",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D4_2.ipynb"
-          }
-        },
-        {
-          "title": "REPLACE: the title of Session 3",
-          "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
-          ],
-          "lo": [],
-          "lab": {
-            "id": "4.3",
-            "title": "REPLACE: what participants build in lab 4.3",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D4_3.ipynb"
-          }
-        },
-        {
-          "title": "REPLACE: the title of Session 4",
-          "outcomes": [
-            "REPLACE: what a participant can do after this session; list in lo the course outcomes it serves"
-          ],
-          "lo": [],
-          "lab": {
-            "id": "4.4",
-            "title": "REPLACE: what participants build in lab 4.4",
-            "summary": "REPLACE: one line on what participants build and take away; then list the steps of the lab in course.json, their minutes adding up to 25",
-            "minutes": 25,
-            "href": "D4_4.ipynb"
-          }
-        }
-      ]
-    },
-    {
-      "id": "capstone",
-      "kind": "capstone",
-      "title": "Capstone project presentations",
-      "deck": "slides/capstone.html",
-      "subtitle": "REPLACE: the catalog gives 10 minutes for each presentation and nothing about questions; decide whether the questions are inside those minutes, set capstone.talk_minutes and capstone.qa_minutes in course.json and the timers of the now-presenting slide, and remove this line"
+     "title": "Input pipelines and data loading",
+     "minutes": 75,
+     "summary": "A step waits for data more often than people think; decode once, transform in batches, load in parallel",
+     "outcomes": [
+      "Measure how much of a step waits for data",
+      "Remove per-item work by decoding once and transforming whole batches",
+      "Add worker processes and prefetching and find where they stop helping"
+     ],
+     "lo": [
+      "LO2"
+     ],
+     "lab": {
+      "id": "2.4",
+      "title": "Feed the step",
+      "minutes": 40,
+      "summary": "Addition to the entry's lab lines. measure how long the box reader's training step waits for the supplied box loader, then decode once, transform in batches and add workers, and table the step time after each fix.",
+      "href": "D2_4.ipynb",
+      "steps": [
+       {
+        "text": "Measure data wait against compute per step",
+        "minutes": 8
+       },
+       {
+        "text": "Decode once and cache",
+        "minutes": 8
+       },
+       {
+        "text": "Move the transform to the batch",
+        "minutes": 8
+       },
+       {
+        "text": "Add worker processes and prefetching",
+        "minutes": 8
+       },
+       {
+        "text": "Table the step time and the data share after each fix",
+        "minutes": 8
+       }
+      ],
+      "stretch": "Find the number of workers after which the step time stops falling"
+     }
     }
-  ],
-  "capstone": {
-    "summary": "One model taken to two targets (laptop CPU, free notebook GPU or a provided single-board computer), with a benchmark report and a ship, restrict or hold memo, defended in ten minutes",
-    "submission": "REPLACE: what participants submit and how: a public repository link, or a shared folder for a course without code",
-    "talk_minutes": 10,
-    "rubric": [
-      {
-        "criterion": "REPLACE: rubric criterion 1 and its weight (the weights add up to 100)",
-        "weight": 25
-      },
-      {
-        "criterion": "REPLACE: rubric criterion 2 and its weight (the weights add up to 100)",
-        "weight": 25
-      },
-      {
-        "criterion": "REPLACE: rubric criterion 3 and its weight (the weights add up to 100)",
-        "weight": 20
-      },
-      {
-        "criterion": "REPLACE: rubric criterion 4 and its weight (the weights add up to 100)",
-        "weight": 20
-      },
-      {
-        "criterion": "REPLACE: rubric criterion 5 and its weight (the weights add up to 100)",
-        "weight": 10
-      }
-    ]
+   ],
+   "subtitle": "Overhead, memory, precision and the input pipeline of one training run"
   },
-  "labs": {
-    "kind": "notebooks",
-    "base": "labs/"
-  },
-  "tools": [
+  {
+   "id": "day3",
+   "kind": "day",
+   "title": "Compression, acceleration and honest benchmarks",
+   "deck": "slides/day3.html",
+   "sessions": [
     {
-      "slot": "Deep learning framework",
-      "examples": [
-        "PyTorch",
-        "JAX"
-      ]
+     "title": "Numerical formats and post-training quantisation with calibration",
+     "minutes": 75,
+     "summary": "Fewer bits per number: scales, zero points, per-channel weights and calibrated activation ranges",
+     "outcomes": [
+      "Compare the range and rounding error of four number formats",
+      "Quantise weights per tensor and per channel and measure the error",
+      "Calibrate activation ranges and measure the accuracy of a quantised model"
+     ],
+     "lo": [
+      "LO4"
+     ],
+     "lab": {
+      "id": "3.1",
+      "title": "Quantise by hand",
+      "minutes": 40,
+      "summary": "Addition to the entry's lab lines. round one tensor to four formats, quantise the box reader's weights per tensor and per channel, calibrate activation ranges two ways, and measure overall and per-class accuracy of the quantised model.",
+      "href": "D3_1.ipynb",
+      "steps": [
+       {
+        "text": "Round one tensor to four formats and read the error",
+        "minutes": 7
+       },
+       {
+        "text": "Per-tensor against per-channel 8-bit weights",
+        "minutes": 8
+       },
+       {
+        "text": "Calibrate activation ranges: min-max against percentile",
+        "minutes": 9
+       },
+       {
+        "text": "Quantise the box reader and measure overall and per-class accuracy",
+        "minutes": 9
+       },
+       {
+        "text": "How many calibration boxes are enough",
+        "minutes": 7
+       }
+      ],
+      "stretch": "Try 4-bit weights and find the layer that loses most"
+     }
     },
     {
-      "slot": "From-scratch framework modules for self-study",
-      "examples": [
-        "TinyTorch",
-        "the Academy's auto-graded notebooks"
-      ]
+     "title": "Pruning and distillation, with the accuracy cost measured",
+     "minutes": 75,
+     "summary": "Remove weights or train a smaller student, then measure what each variant costs and gains",
+     "outcomes": [
+      "Prune by magnitude and by channel and fine-tune briefly",
+      "Distil a smaller student from the box reader",
+      "Plot accuracy against size and latency and read the Pareto frontier with per-class accuracy"
+     ],
+     "lo": [
+      "LO4"
+     ],
+     "lab": {
+      "id": "3.2",
+      "title": "Quantise, prune and distil the classifier and plot the Pareto frontier",
+      "minutes": 45,
+      "summary": "From the entry's lab lines: build at least four variants of the box reader (8-bit, magnitude-pruned, channel-pruned, distilled), measure overall and per-class accuracy, size and latency for each, and plot the Pareto frontier.",
+      "href": "D3_2.ipynb",
+      "steps": [
+       {
+        "text": "Baseline: accuracy, per class, size and latency",
+        "minutes": 6
+       },
+       {
+        "text": "8-bit post-training quantisation with calibration",
+        "minutes": 8
+       },
+       {
+        "text": "Prune by magnitude and by channel, then fine-tune",
+        "minutes": 10
+       },
+       {
+        "text": "Distil a half-width student",
+        "minutes": 9
+       },
+       {
+        "text": "Pareto chart and per-class table",
+        "minutes": 12
+       }
+      ],
+      "stretch": "Combine channel pruning with 8-bit weights and place the result on the chart"
+     }
     },
     {
-      "slot": "Analytical performance modelling",
-      "examples": [
-        "MLSys·im",
-        "a roofline spreadsheet"
-      ]
+     "title": "Vectorisation, tiling and operator fusion",
+     "minutes": 75,
+     "summary": "The same multiply, made faster by using the vector units, the caches and one pass over memory",
+     "outcomes": [
+      "Measure a matrix multiply as written loops and as vectorised code",
+      "Reorder and tile the loops of a compiled multiply for the cache",
+      "Fuse an activation into one pass and measure the memory traffic saved"
+     ],
+     "lo": [
+      "LO1",
+      "LO2"
+     ],
+     "lab": {
+      "id": "3.3",
+      "title": "Speed up a matrix multiply by vectorising, tiling and compiling",
+      "minutes": 40,
+      "summary": "From the entry's lab lines: take a matrix multiply from Python loops to vectorised, compiled, reordered and tiled versions, place each on your roofline in operations per second, and fuse bias and activation into one pass.",
+      "href": "D3_3.ipynb",
+      "steps": [
+       {
+        "text": "The naive loop and its operations per second",
+        "minutes": 6
+       },
+       {
+        "text": "Vectorise the inner loop",
+        "minutes": 7
+       },
+       {
+        "text": "Compile with a just-in-time compiler and reorder the loops",
+        "minutes": 8
+       },
+       {
+        "text": "Tile for the cache and choose the tile size",
+        "minutes": 11
+       },
+       {
+        "text": "Fuse bias and activation into one pass",
+        "minutes": 8
+       }
+      ],
+      "stretch": "Run the tiles in parallel with the compiler's parallel loop and compare with the vendor library"
+     }
     },
     {
-      "slot": "Profiling",
-      "examples": [
-        "the framework's profiler",
-        "py-spy",
-        "Linux perf"
-      ]
-    },
-    {
-      "slot": "Serving and load generation",
-      "examples": [
-        "FastAPI",
-        "Locust",
-        "k6"
-      ]
+     "title": "Benchmark hygiene and percentiles",
+     "minutes": 75,
+     "summary": "Warm-up, fixed inputs, repetitions, percentiles, five runs and the conditions written down",
+     "outcomes": [
+      "Find what an unfair benchmark gets wrong",
+      "Measure latency percentiles with warm-up and fixed inputs",
+      "Report run-to-run variance over five runs with the conditions of the run"
+     ],
+     "lo": [
+      "LO5"
+     ],
+     "lab": {
+      "id": "3.4",
+      "title": "A benchmark you can defend",
+      "minutes": 40,
+      "summary": "Addition to the entry's lab lines. run the supplied naive benchmark of the served box reader twice, then fix it with warm-up, fixed inputs, repetitions and percentiles, repeat it five times and write a benchmark report.",
+      "href": "D3_4.ipynb",
+      "steps": [
+       {
+        "text": "Run the naive benchmark twice and compare",
+        "minutes": 6
+       },
+       {
+        "text": "Add warm-up and fixed inputs",
+        "minutes": 8
+       },
+       {
+        "text": "Repeat and report percentiles, not the mean",
+        "minutes": 8
+       },
+       {
+        "text": "Five runs: the spread between runs",
+        "minutes": 10
+       },
+       {
+        "text": "Write the benchmark report with its conditions",
+        "minutes": 8
+       }
+      ],
+      "stretch": "Start a background load during one run and see which statistic moves first"
+     }
     }
-  ]
+   ],
+   "subtitle": "Smaller formats, fewer weights, faster kernels, and a benchmark you can defend"
+  },
+  {
+   "id": "day4",
+   "kind": "day",
+   "title": "Serving and the decision",
+   "deck": "slides/day4.html",
+   "sessions": [
+    {
+     "title": "Latency budgets and queueing under load",
+     "minutes": 75,
+     "summary": "Latency grows sharply as a server nears its capacity; budget the end-to-end time and stay below the knee",
+     "outcomes": [
+      "Relate arrival rate, service time and waiting with Little's law",
+      "Measure latency percentiles under open-loop load at rising rates",
+      "Split an end-to-end latency budget and choose a safe arrival rate"
+     ],
+     "lo": [
+      "LO5",
+      "LO6"
+     ],
+     "lab": {
+      "id": "4.1",
+      "title": "Find the knee",
+      "minutes": 40,
+      "summary": "Addition to the entry's lab lines. measure the served box reader's service time, load it at four arrival rates in an open loop, compare the percentiles with a queue simulation, and choose the highest rate that keeps the 99th percentile inside the budget.",
+      "href": "D4_1.ipynb",
+      "steps": [
+       {
+        "text": "Measure service time with one client",
+        "minutes": 6
+       },
+       {
+        "text": "Capacity and utilisation from Little's law",
+        "minutes": 7
+       },
+       {
+        "text": "Open-loop load at four rates",
+        "minutes": 12
+       },
+       {
+        "text": "Compare with a queue simulation",
+        "minutes": 8
+       },
+       {
+        "text": "Split the latency budget and choose a safe rate",
+        "minutes": 7
+       }
+      ],
+      "stretch": "Serve with two model threads and see how the knee moves"
+     }
+    },
+    {
+     "title": "Dynamic batching and key-value caching",
+     "minutes": 75,
+     "summary": "Batching trades a short wait for throughput; a key-value cache stops a decoder re-reading what it has read",
+     "outcomes": [
+      "Implement a key-value cache for a small decoder and prove its output unchanged",
+      "Compute the cache's memory per request by hand and check it",
+      "Load-test a decoder served with dynamic batching and report median and 99th-percentile latency, throughput and variance over five runs"
+     ],
+     "lo": [
+      "LO5"
+     ],
+     "lab": {
+      "id": "4.2",
+      "title": "Serve a small transformer with batching and a key-value cache, and load-test it",
+      "minutes": 45,
+      "summary": "From the entry's lab lines: add a key-value cache to the row-order model and prove its output unchanged, size the cache, serve the model with dynamic batching, and load-test three batching settings, five runs each.",
+      "href": "D4_2.ipynb",
+      "steps": [
+       {
+        "text": "Generate without a cache and time each token",
+        "minutes": 6
+       },
+       {
+        "text": "Add the key-value cache and prove the output unchanged",
+        "minutes": 12
+       },
+       {
+        "text": "Cache memory per request, by hand and measured",
+        "minutes": 6
+       },
+       {
+        "text": "Serve with dynamic batching",
+        "minutes": 9
+       },
+       {
+        "text": "Load-test three batching settings, five runs each",
+        "minutes": 12
+       }
+      ],
+      "stretch": "Cap the batch by cache memory instead of by request count"
+     }
+    },
+    {
+     "title": "Energy per inference; hand-off to DEV-OPS-201",
+     "minutes": 75,
+     "summary": "Energy is power times time: estimate it per thousand boxes, state its uncertainty, and hand the service to operations",
+     "outcomes": [
+      "Estimate energy per thousand predictions from busy time and power",
+      "State the uncertainty of an energy estimate",
+      "Prepare a hand-off sheet for the operations team"
+     ],
+     "lo": [
+      "LO6"
+     ],
+     "lab": {
+      "id": "4.3",
+      "title": "Joules per box",
+      "minutes": 40,
+      "summary": "Addition to the entry's lab lines. measure the busy time per box at two batch sizes, read a power counter or state a power assumption, estimate energy per 1,000 boxes for three variants with a range, and write the hand-off sheet for operations.",
+      "href": "D4_3.ipynb",
+      "steps": [
+       {
+        "text": "Busy time per box at two batch sizes",
+        "minutes": 8
+       },
+       {
+        "text": "Power: read a counter or state an assumption",
+        "minutes": 7
+       },
+       {
+        "text": "Energy per 1,000 boxes for three variants",
+        "minutes": 10
+       },
+       {
+        "text": "Put a range on the estimate",
+        "minutes": 7
+       },
+       {
+        "text": "Hand-off sheet for the operations team",
+        "minutes": 8
+       }
+      ],
+      "stretch": "On the notebook GPU, read the board power while the batch runs"
+     }
+    },
+    {
+     "title": "Two targets and a ship, restrict or hold decision",
+     "minutes": 75,
+     "summary": "A requirement sheet is a set of tests; two targets can get two different answers; the memo says why",
+     "outcomes": [
+      "Turn a requirement sheet into pass or fail tests",
+      "Decide ship, restrict or hold for each target with the evidence",
+      "Plan the capstone measurements on two targets"
+     ],
+     "lo": [
+      "LO6"
+     ],
+     "lab": {
+      "id": "4.4",
+      "title": "Ship, restrict or hold",
+      "minutes": 40,
+      "summary": "Addition to the entry's lab lines. check a supplied results table for the row-order model on two coded targets against a practice requirement sheet, decide ship, restrict or hold for each, run the one-thread stand-in for a second target, and plan your capstone measurements.",
+      "href": "D4_4.ipynb",
+      "steps": [
+       {
+        "text": "Read the requirement sheet as tests",
+        "minutes": 6
+       },
+       {
+        "text": "Check the supplied results table against it",
+        "minutes": 10
+       },
+       {
+        "text": "Ship, restrict or hold for each target, with the reason",
+        "minutes": 8
+       },
+       {
+        "text": "Run the one-thread stand-in for a second target",
+        "minutes": 8
+       },
+       {
+        "text": "Plan your capstone measurements",
+        "minutes": 8
+       }
+      ],
+      "stretch": "Name the one measurement that would turn a hold into a ship"
+     }
+    }
+   ],
+   "subtitle": "Queues, batches, caches, energy, and a ship, restrict or hold decision"
+  },
+  {
+   "id": "capstone",
+   "kind": "capstone",
+   "title": "Capstone: one model, two targets, one decision",
+   "deck": "slides/capstone.html",
+   "subtitle": "Five minutes of talk, then five in which the assessor names a benchmark to re-run live"
+  }
+ ],
+ "capstone": {
+  "summary": "One model taken to two targets (laptop CPU, free notebook GPU or a provided single-board computer), with a benchmark report and a ship, restrict or hold memo, defended in ten minutes",
+  "submission": "Individual. A public GitHub repository link: one model (the box reader or a variant of it) taken to two targets, the laptop CPU and either the free notebook GPU or a provided single-board computer, with the estimate for each target, committed profiler summaries and run logs, a benchmark report (median and 99th-percentile latency, throughput and variance over five runs, the conditions stated) and a ship, restrict or hold memo with an energy estimate and per-class accuracy. The brief and the requirement sheet are in labs/capstone/. The defence is ten minutes: five of talk, then five in which the assessor names one benchmark of the repository to re-run live and asks about its result.",
+  "talk_minutes": 5,
+  "rubric": [
+   {
+    "criterion": "The requirement sheet is met, or the gap is measured, on both targets: latency, memory and accuracy against each line",
+    "weight": 25
+   },
+   {
+    "criterion": "Benchmark method: warm-up, fixed inputs, repetitions, median and 99th percentile, throughput, variance over five runs, conditions stated",
+    "weight": 20
+   },
+   {
+    "criterion": "Compression or acceleration choices, each measured, with overall and per-class accuracy before and after",
+    "weight": 20
+   },
+   {
+    "criterion": "Estimate before measurement: a roofline and memory estimate for each target, with the gap explained",
+    "weight": 15
+   },
+   {
+    "criterion": "Decision memo: ship, restrict or hold per target, energy estimate, limits stated honestly",
+    "weight": 20
+   }
+  ],
+  "qa_minutes": 5
+ },
+ "labs": {
+  "kind": "notebooks",
+  "base": "labs/"
+ },
+ "tools": [
+  {
+   "slot": "Deep learning framework",
+   "examples": [
+    "PyTorch",
+    "JAX"
+   ]
+  },
+  {
+   "slot": "From-scratch framework modules for self-study",
+   "examples": [
+    "TinyTorch",
+    "the Academy's auto-graded notebooks"
+   ]
+  },
+  {
+   "slot": "Analytical performance modelling",
+   "examples": [
+    "MLSys·im",
+    "a roofline spreadsheet"
+   ]
+  },
+  {
+   "slot": "Profiling",
+   "examples": [
+    "the framework's profiler",
+    "py-spy",
+    "Linux perf"
+   ]
+  },
+  {
+   "slot": "Serving and load generation",
+   "examples": [
+    "FastAPI",
+    "Locust",
+    "k6"
+   ]
+  }
+ ],
+ "checks": {
+  "sessions_per_day": 4,
+  "session_lab": true,
+  "lab_minutes": null
+ }
 }
