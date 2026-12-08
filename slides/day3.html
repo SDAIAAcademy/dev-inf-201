@@ -1,158 +1,608 @@
-<section class="slide title" id="title" data-auto="title">
-  <aside class="notes">REPLACE: welcome; introduce yourself; one question to the room that calibrates the pace; the rhythm of the day</aside>
+<!-- ======================= OPENING (counts to session 1) ======================= -->
+<section class="slide title" id="title" data-auto="title" data-minutes="2">
+  <aside class="notes"><p>Day 3 changes the model itself and then the kernels under it, and ends with the discipline that makes any of those claims believable: a benchmark. Two graded labs today (3.2 and 3.3). Ask the room: who has seen a "2x faster" claim that did not survive a second measurement?</p></aside>
 </section>
 
-<section class="slide" id="agenda" data-auto="agenda"></section>
+<section class="slide" id="day2-recap" data-label="Yesterday" data-minutes="2">
+  <div class="kicker">From Day 2</div>
+  <h2>Yesterday the framework; today the model's size and the kernels' speed</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-teal"><h4>Calls cost</h4><p class="small mb0">Below a size, the fixed cost per call binds.</p></div>
+    <div class="card c-cyan"><h4>Memory is a budget</h4><p class="small mb0">Four terms; the peak is in the backward pass.</p></div>
+    <div class="card c-coral"><h4>Feed the step</h4><p class="small mb0">Per-item work first, then overlap.</p></div>
+  </div>
+  <div class="callout tip mt"><b>Today.</b> Fewer bits, fewer weights, a smaller student, faster loops, and numbers you can defend.</div>
+  <aside class="notes"><p>Two minutes. Bridge: the box reader now trains and loads efficiently; the next question is the size and speed of the model that will run on the scanning station's board.</p></aside>
+</section>
 
-<!-- Session 1 -->
+<section class="slide" id="agenda" data-auto="agenda" data-minutes="1"></section>
 
-<section class="slide section" id="s1" data-auto="section" data-session="1"></section>
+<!-- ======================= SESSION 1 ======================= -->
+<section class="slide section" id="s1" data-auto="section" data-session="1" data-label="Session 1" data-minutes="1"></section>
 
-<section class="slide" id="s1-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="why-fewer-bits" data-lo="LO4" data-label="Why fewer bits" data-minutes="3">
+  <div class="kicker">Quantisation</div>
+  <h2>Fewer bits per number make a model smaller, cheaper to move and, on the right target, faster</h2>
+  <div class="cols cols-3 gap-s">
+    <div class="card c-teal"><h4>Size</h4><p class="small mb0">8-bit weights are a quarter of float32: a model fits a smaller target.</p></div>
+    <div class="card c-cyan"><h4>Traffic</h4><p class="small mb0">A memory-bound layer moves a quarter of the bytes.</p></div>
+    <div class="card c-coral"><h4>Arithmetic</h4><p class="small mb0">Integer units are faster and use less energy, where the target has them.</p></div>
+  </div>
+  <div class="callout warn mt"><b>The price.</b> Rounding error, which may cost accuracy, and more on some classes than others.</div>
+  <aside class="notes"><p>Link to Day 1: the bytes-per-number slide and the MC-1 microcontroller that held nothing in float32. Speed depends on integer kernels on the target, which is why this course measures accuracy and size by simulation on the laptop and leaves integer runtimes to DEV-INF-303.</p></aside>
+</section>
+
+<section class="slide" id="integer-and-scale" data-lo="LO4" data-label="Integer and scale" data-minutes="3">
+  <div class="kicker">The mapping</div>
+  <h2>A quantised number is an integer and a scale: real value = scale x (integer - zero point)</h2>
+  <div class="stat center"><div class="big">x ≈ s · (q - z)</div><div class="lbl">q an 8-bit integer · s a float scale · z the integer that stands for 0</div></div>
+  <ul class="bullets mt">
+    <li>To store: q = round(x / s) + z, clipped to the integer range.</li>
+    <li>The scale and the zero point are shared by a whole tensor, or by one channel.</li>
+  </ul>
+  <aside class="notes"><p>Write the two directions on the board. The zero point exists so that the real 0 is exactly representable, which matters for padding and for ReLU outputs.</p></aside>
+</section>
+
+<section class="slide" id="symmetric-asymmetric" data-lo="LO4" data-label="Two schemes" data-minutes="3">
+  <div class="kicker">Two schemes</div>
+  <h2>Weights centred on zero use a symmetric range; activations after a ReLU need a zero point</h2>
+  <div class="cols cols-2">
+    <div class="card c-navy"><h4>Symmetric, for weights</h4><p class="small mb0">z = 0; s = max |x| / 127. Integers from -127 to 127.</p></div>
+    <div class="card c-teal"><h4>Asymmetric, for activations</h4><p class="small mb0">A parallel example: a range of [-0.5, 1.5] in 8 bits gives s = 2 / 255 ≈ 0.0078 and z = round(0.5 / 0.0078) = 64.</p></div>
+  </div>
+  <aside class="notes"><p>A ReLU output is never negative: a symmetric scheme would waste half its levels on values that never occur. The lab writes both; the example here uses a range the lab does not.</p></aside>
+</section>
+
+<section class="slide" id="range-sets-error" data-lo="LO4" data-label="Rounding error" data-minutes="3">
+  <div class="kicker">Rounding error</div>
+  <h2>The rounding error is at most half a step, and the range sets the step</h2>
+  <div class="cols cols-2">
+    <div class="stat center"><div class="big">|error| ≤ s / 2</div><div class="lbl">for values inside the range; values outside are clipped</div></div>
+    <div class="card c-coral"><h4>One outlier</h4><p class="small mb0">Values in [-1, 1] plus a single 20: the symmetric scale goes from 1/127 to 20/127, and every ordinary value is rounded 20 times more coarsely.</p></div>
+  </div>
+  <aside class="notes"><p>This is why the choice of range is the whole game in post-training quantisation: clip the outlier (small error on one value, clipping) or keep it (larger error on all values). Calibration chooses.</p></aside>
+</section>
+
+<section class="slide" id="per-channel" data-lo="LO4" data-label="Per channel" data-minutes="3">
+  <div class="kicker">Granularity</div>
+  <h2>One scale per output channel keeps small channels from losing their precision</h2>
+  <ul class="bullets">
+    <li>Channels of one layer can differ by a factor of ten in their largest weight.</li>
+    <li>With one scale for the tensor, a small channel uses a handful of the 255 levels.</li>
+    <li>Per-channel scales cost one extra number per channel, and integer kernels support them for weights.</li>
+  </ul>
+  <div class="callout note mt"><b>Activations</b> usually keep one range per tensor: they change with every input.</div>
+  <aside class="notes"><p>Lab 3.1 prints the ratio of largest to smallest channel range per layer; ask participants to predict which layer gains most from per-channel scales before they run it.</p></aside>
+</section>
+
+<section class="slide" id="calibration" data-lo="LO4" data-label="Calibration" data-minutes="3">
+  <div class="kicker">Post-training calibration</div>
+  <h2>Calibration runs representative inputs through the model and chooses each activation's range</h2>
+  <div class="flow">
+    <div class="step c-navy"><b>Run</b>a few hundred validation inputs</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Record</b>each layer's input values</div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Choose</b>min-max, a percentile, or the range that loses least information</div>
+  </div>
+  <p class="small mt">Calibrate on validation data, never on the test set: calibration is a choice learned from data.</p>
+  <aside class="notes"><p>Three common choices: min-max (keeps everything), a percentile such as 99.9 (clips rare extremes), and methods that minimise a distance between the original and quantised distributions. The lab compares the first two and asks how many calibration inputs are enough.</p></aside>
+</section>
+
+<section class="slide" id="simulated-integer" data-lo="LO4" data-label="Simulated or integer" data-minutes="3">
+  <div class="kicker">Accuracy now, speed on the target</div>
+  <h2>Simulated quantisation measures the accuracy; integer kernels on the target bring the speed</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Simulated</h4><p class="small mb0">Round to integers and back to float before each layer. Exact accuracy of the quantised model; no speed-up.</p></div>
+    <div class="card c-navy"><h4>Integer-only inference</h4><p class="small mb0">Integer multiplies with 32-bit accumulation and a rescale between layers, on hardware that has fast integer units.</p></div>
+  </div>
+  <aside class="notes"><p>Source: Jacob and others, Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference (arXiv 1712.05877). In PyTorch, torch.ao.quantization is deprecated (the 2.15 runtime warns), and torchao is the current library; on a laptop processor without the right kernels its 8-bit path is not faster, which is why the labs simulate.</p></aside>
+</section>
+
+<section class="slide" id="per-class-cost" data-lo="LO4" data-label="Per class" data-minutes="3">
+  <div class="kicker">Who pays</div>
+  <h2>An average can stay flat while a rare class loses, so report accuracy per class with its resolution</h2>
   <div class="cols cols-2">
     <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
+      <li>A rare class has few test examples: each one moves its accuracy a lot.</li>
+      <li>Compression errors are not spread evenly: classes near a decision boundary go first.</li>
     </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-navy"><h4>A parallel example</h4><p class="small mb0">2,000 test images, 40 of a rare class. One error is 0.05% overall and 2.5% for the rare class. Four errors there are invisible overall and a 10-point drop for that class.</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>The box reader's training split keeps only about a third of the 8s on purpose, so this is not hypothetical in the labs. Ask participants to always print the number of test examples per class beside the per-class accuracy.</p></aside>
 </section>
 
-<section class="slide" id="s1-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="ptq-qat" data-lo="LO4" data-label="When PTQ fails" data-minutes="2">
+  <div class="kicker">Beyond post-training</div>
+  <h2>When post-training quantisation loses too much, train with the rounding in the loop</h2>
+  <ul class="bullets">
+    <li>Quantisation-aware training simulates the rounding during fine-tuning, so the weights adapt.</li>
+    <li>It is the usual route below 8 bits, or for models sensitive to one layer.</li>
+    <li>Or keep the sensitive layer in higher precision: mixed-precision quantisation.</li>
+  </ul>
+  <aside class="notes"><p>Name it and move on: the labs stay with post-training quantisation, which is what the entry asks for. The stretch item of Lab 3.1 finds the layer that loses most at 4 bits.</p></aside>
+</section>
+
+<section class="slide" id="check-quant" data-lo="LO4" data-label="Checkpoint" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>What is the scale, and the largest rounding error?</h2>
+  <div class="quiz" data-type="single" data-lo="LO4">
+    <p class="lead">The weights of a layer lie between -0.8 and 0.8. They are quantised to 8 bits, symmetrically, with one scale for the tensor. What are the scale and the largest rounding error for a weight inside the range?</p>
+    <div class="opts">
+      <div class="opt" data-why="Uses 255 steps over one side; a symmetric 8-bit range has 127 steps on each side of zero">Scale 0.8 / 255 ≈ 0.0031, error ≈ 0.0016</div>
+      <div class="opt" data-why="The error is at most half a step, not a whole step: rounding goes to the nearest level">Scale ≈ 0.0063, error ≈ 0.0063</div>
+      <div class="opt" data-why="Divides the whole width 1.6 by 127, as if one side had to cover both">Scale 1.6 / 127 ≈ 0.0126, error ≈ 0.0063</div>
+      <div class="opt" data-ok>Scale 0.8 / 127 ≈ 0.0063, error ≈ 0.0031</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> s = max |x| / 127 = 0.8 / 127 ≈ 0.0063. Rounding to the nearest level is off by at most half a step: 0.0031.</div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>Answer D. Follow-up: with one weight at 4.0 instead, what happens to the scale? (Five times larger, and every other weight rounds five times more coarsely.)</p></aside>
 </section>
 
 <section class="slide lab" id="lab-3-1" data-auto="lab" data-lab="3.1">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>AI-tutor. The quantisation is simulated: say so before anyone asks why the 8-bit model is not faster. Expect 8-bit to cost almost nothing on the box reader, and the differences between calibration settings to be one or two test boxes: the lab prints what one box is worth, and the debrief is about not ranking settings on noise. The stretch at 4 bits shows the rare class losing first.</p></aside>
 </section>
 
-<!-- Session 2 -->
+<!-- ======================= SESSION 2 ======================= -->
+<section class="slide section" id="s2" data-auto="section" data-session="2" data-label="Session 2" data-minutes="1"></section>
 
-<section class="slide section" id="s2" data-auto="section" data-session="2"></section>
+<section class="slide" id="debrief-3-1" data-lo="LO4" data-label="Debrief" data-minutes="2">
+  <div class="kicker">Debrief of Lab 3.1</div>
+  <h2>Eight bits cost the box reader almost nothing; the differences you saw were mostly one box</h2>
+  <ul class="bullets">
+    <li>Per-channel scales cut the weight error most where channel ranges differed most.</li>
+    <li>Calibration settings moved the accuracy by about one test box: not a ranking.</li>
+    <li>At 4 bits the rare 8s lost first.</li>
+  </ul>
+  <aside class="notes"><p>Ask who found a layer whose largest channel range was more than ten times its smallest (usually fc1). The point to keep for Lab 3.2: the quantised variant will be smaller on disk and no faster on the laptop.</p></aside>
+</section>
 
-<section class="slide" id="s2-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="magnitude-pruning" data-lo="LO4" data-label="Magnitude" data-minutes="3">
+  <div class="kicker">Unstructured pruning</div>
+  <h2>Removing the smallest weights, then fine-tuning, often keeps the accuracy</h2>
   <div class="cols cols-2">
     <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
+      <li>Set the weights with the smallest magnitude to zero, one threshold for the model or per layer.</li>
+      <li>Fine-tune briefly with the removed weights held at zero.</li>
+      <li>Repeat in steps for high sparsity.</li>
     </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="stat center"><div class="big">9x · 13x</div><div class="lbl">fewer weights in two image networks, without accuracy loss, in the original study</div></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>Source: Han and others, Learning both Weights and Connections for Efficient Neural Networks (arXiv 1506.02626): AlexNet from 61 to 6.7 million parameters and VGG-16 by 13 times, after pruning and retraining. Those are large networks with much redundancy; a small model has less to give.</p></aside>
 </section>
 
-<section class="slide" id="s2-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="sparse-not-faster" data-lo="LO4" data-label="Sparse, not faster" data-minutes="3">
+  <div class="kicker">The catch</div>
+  <h2>Scattered zeros make a file smaller, but dense kernels still multiply them</h2>
+  <div class="cols cols-2">
+    <div class="card c-coral"><h4>Size</h4><p class="small mb0">Store only the kept values and where they are: smaller, if sparsity is high enough to pay for the positions.</p></div>
+    <div class="card c-navy"><h4>Speed</h4><p class="small mb0">Needs sparse kernels or hardware with a fixed sparsity pattern; ordinary dense multiplies do the same work.</p></div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>A 90% sparse layer stored as values plus a one-bit mask is about 13% of its dense size (10% of 4 bytes plus 1 bit per weight, against 4 bytes). Some accelerators accelerate a fixed pattern of two non-zeros in every four; the labs' processor path does not.</p></aside>
+</section>
+
+<section class="slide" id="channel-pruning" data-lo="LO4" data-label="Channels" data-minutes="3">
+  <div class="kicker">Structured pruning</div>
+  <h2>Removing whole channels makes every kernel smaller, so the model really gets faster</h2>
+  <div class="flow">
+    <div class="step c-navy"><b>Score</b>each output channel, for example by the L1 norm of its weights</div>
+    <div class="arrow">→</div>
+    <div class="step c-teal"><b>Remove</b>the weakest channels and the matching inputs of the next layer</div>
+    <div class="arrow">→</div>
+    <div class="step c-cyan"><b>Fine-tune</b>the smaller dense model</div>
+  </div>
+  <aside class="notes"><p>The bookkeeping is the hard part: removing an output channel of one layer removes an input channel of the next, and for the first fully connected layer a whole block of columns. Lab 3.2 asks for exactly that.</p></aside>
+</section>
+
+<section class="slide" id="fine-tune" data-lo="LO4" data-label="Fine-tuning" data-minutes="2">
+  <div class="kicker">Recovering</div>
+  <h2>Accuracy drops at the cut and comes back with a short fine-tune</h2>
+  <ul class="bullets">
+    <li>Measure before and after fine-tuning: the drop says how much the removed weights mattered.</li>
+    <li>Use a lower learning rate than for training from scratch.</li>
+    <li>Keep the removed weights at zero after every step, or they grow back.</li>
+  </ul>
+  <aside class="notes"><p>The lab prints the accuracy before and after fine-tuning for both prunings; ask for both numbers in the debrief.</p></aside>
+</section>
+
+<section class="slide" id="distillation" data-lo="LO4" data-label="Distillation" data-minutes="3">
+  <div class="kicker">Distillation</div>
+  <h2>A small student learns from the teacher's softened outputs as well as from the labels</h2>
+  <div class="stat center"><div class="big">L = a·T²·KL + (1 - a)·CE</div><div class="lbl">KL between the teacher's and the student's softmax at temperature T &gt; 1, which spreads the probabilities; T² keeps the gradients in scale; CE on the labels</div></div>
+  <p class="small mt">The soft outputs say which wrong answers the teacher found plausible: information the labels do not carry.</p>
+  <aside class="notes"><p>Source: Hinton, Vinyals and Dean, Distilling the Knowledge in a Neural Network (arXiv 1503.02531). The student has a different, smaller architecture; it is trained, not cut down from the teacher.</p></aside>
+</section>
+
+<section class="slide" id="control" data-lo="LO4" data-label="The control" data-minutes="3">
+  <div class="kicker">A fair comparison</div>
+  <h2>Compare the distilled student with the same student trained alone, or you cannot credit distillation</h2>
+  <div class="cols cols-2">
+    <div class="card c-navy"><h4>Without a control</h4><p class="small mb0">"The student reaches 96%": is that the teacher's doing, or would the small model reach it anyway?</p></div>
+    <div class="card c-teal"><h4>With a control</h4><p class="small mb0">Same architecture, same epochs, same seed, labels only. The difference is distillation's effect, within the noise.</p></div>
+  </div>
+  <aside class="notes"><p>This is the experimental habit the course asks for everywhere. Distillation helps most when the student is much smaller or labels are scarce; on small, clean data a student often does as well alone. Do not predict the lab's result: let them find it.</p></aside>
+</section>
+
+<section class="slide" id="pareto" data-lo="LO4" data-label="Pareto" data-minutes="3">
+  <div class="kicker">The frontier</div>
+  <h2>A variant is on the Pareto frontier when no other is both cheaper and at least as accurate</h2>
+  <table class="t small">
+    <tr><th>Parallel example</th><th class="num">Size, MB</th><th class="num">Accuracy</th><th>Frontier</th></tr>
+    <tr><td>A</td><td class="num">40</td><td class="num">0.95</td><td>yes</td></tr>
+    <tr><td>B</td><td class="num">10</td><td class="num">0.94</td><td>yes</td></tr>
+    <tr><td>C</td><td class="num">12</td><td class="num">0.93</td><td>no: B is smaller and better</td></tr>
+    <tr><td>D</td><td class="num">5</td><td class="num">0.90</td><td>yes</td></tr>
+  </table>
+  <aside class="notes"><p>Draw it: accuracy up, cost to the right, the frontier as a staircase. There is one frontier per cost axis: by size and by latency the frontiers can differ, which the lab shows.</p></aside>
+</section>
+
+<section class="slide" id="per-class-frontier" data-lo="LO4 LO6" data-label="Per-class check" data-minutes="2">
+  <div class="kicker">After the frontier</div>
+  <h2>A variant on the frontier can still fail one class: check the requirement per class</h2>
+  <ul class="bullets">
+    <li>Read the frontier for candidates, then the per-class table for the decision.</li>
+    <li>A requirement can name a floor per class, not only an average.</li>
+  </ul>
+  <aside class="notes"><p>This is the bridge to Day 4's ship, restrict or hold decision: a variant that passes overall and fails the rare class may be a "restrict", not a "ship".</p></aside>
+</section>
+
+<section class="slide" id="compression-for-target" data-lo="LO4 LO6" data-label="Per target" data-minutes="2">
+  <div class="kicker">Which tool for which target</div>
+  <h2>Choose the compression by what binds on the target</h2>
+  <table class="t small">
+    <tr><th>Binds on the target</th><th>Try first</th></tr>
+    <tr><td>Memory or storage</td><td>8-bit weights, magnitude pruning with sparse storage</td></tr>
+    <tr><td>Compute</td><td>Channel pruning, a smaller student</td></tr>
+    <tr><td>Fixed cost per call</td><td>Neither: batch or fuse (Day 2)</td></tr>
+  </table>
+  <aside class="notes"><p>Day 1's question again: what binds? On the single-board computer at batch 1, a smaller model may barely change latency because the fixed costs dominate.</p></aside>
+</section>
+
+<section class="slide" id="check-pruning" data-lo="LO4" data-label="Checkpoint" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>Why is the pruned model no faster?</h2>
+  <div class="quiz" data-type="single" data-lo="LO4">
+    <p class="lead">A team prunes 80% of a model's weights by magnitude, fine-tunes it and keeps its accuracy. Stored in a sparse format, its file is three times smaller, but its latency on the laptop is unchanged. Why?</p>
+    <div class="opts">
+      <div class="opt" data-why="The masks keep the removed weights at zero during fine-tuning; they do not grow back">Fine-tuning brought the removed weights back</div>
+      <div class="opt" data-ok>Dense kernels still multiply the zeros; only removing whole channels, or sparse kernels, cut the work</div>
+      <div class="opt" data-why="Loading the file happens once; latency is measured per prediction after loading">Sparse files are slower to load, which cancels the gain</div>
+      <div class="opt" data-why="Pruning changes the weights used at inference; it is not a training-only change">Pruning affects training, not inference</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> The arithmetic of a dense multiply does not depend on how many weights are zero. Channel pruning makes the dense multiplies themselves smaller.</div>
+  </div>
+  <aside class="notes"><p>Answer B. Ask what would make it faster without changing the kernels (structured pruning) and what hardware feature exists for fixed sparsity patterns.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-3-2" data-auto="lab" data-lab="3.2">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>Graded lab. The graded evidence is the participant's own artifacts/lab3_2_pareto.json and the chart, with one sentence naming the variant for the single-board computer and why; the trainer asks each participant to read one per-class row and to say whether a difference is more than one box. A run log that records a fallback earns no mark for that step. Latencies on a shared laptop are noisy: V3 and V4 have the same shape, so any time difference between them is noise, and the lab's last question says so.</p></aside>
 </section>
 
-<!-- Session 3 -->
+<!-- ======================= SESSION 3 ======================= -->
+<section class="slide section" id="s3" data-auto="section" data-session="3" data-label="Session 3" data-minutes="1"></section>
 
-<section class="slide section" id="s3" data-auto="section" data-session="3"></section>
+<section class="slide" id="debrief-3-2" data-lo="LO4" data-label="Debrief" data-minutes="2">
+  <div class="kicker">Debrief of Lab 3.2</div>
+  <h2>Size and speed gave different frontiers, and only fewer channels made the box reader faster</h2>
+  <ul class="bullets">
+    <li>8-bit and magnitude pruning won on size, not on time.</li>
+    <li>Channel pruning and the student won on time per box.</li>
+    <li>Did distillation beat the student trained alone? Read the control.</li>
+  </ul>
+  <aside class="notes"><p>Collect the variant each participant would ship to the board and the reason. Expect "channel-pruned" for speed and "8-bit" for size; both are defensible if the per-class row holds.</p></aside>
+</section>
 
-<section class="slide" id="s3-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="matmul-intensity" data-lo="LO1" data-label="Matrix multiply" data-minutes="3">
+  <div class="kicker">The kernel of most models</div>
+  <h2>A matrix multiply does 2n³ operations on 3n² numbers, so it can be compute-bound</h2>
+  <div class="cols cols-2">
+    <div class="stat center"><div class="big">I = n / 6</div><div class="lbl">operations per byte for n x n float32, each number read or written once</div></div>
+    <div class="card c-navy"><h4>A parallel example</h4><p class="small mb0">n = 600: 432 MFLOP on 4.3 MB, an intensity of 100. Far above a laptop's ridge point, if the code reuses what it loads.</p></div>
+  </div>
+  <aside class="notes"><p>The "if" is the whole session: the intensity is a property of the best possible schedule. Written naively, the multiply reads B from memory n times and is memory-bound. Convolutions and linear layers are computed as matrix multiplies.</p></aside>
+</section>
+
+<section class="slide" id="python-loops" data-lo="LO2" data-label="Python loops" data-minutes="3">
+  <div class="kicker">Where the time goes</div>
+  <h2>A Python loop pays the interpreter on every multiply-add</h2>
+  <ul class="bullets">
+    <li>Each iteration looks up objects, checks types and boxes the result: tens of nanoseconds or more.</li>
+    <li>The arithmetic itself would take a fraction of a nanosecond.</li>
+    <li>Vectorising moves the loop into compiled code: one call does many multiply-adds.</li>
+  </ul>
+  <div class="callout note mt"><b>Same idea as Day 2.</b> A fixed cost per operation, paid in a loop, binds.</div>
+  <aside class="notes"><p>Do not quote the lab's ladder before the lab. Ask instead for a guess: how many times slower is a triple Python loop than the vendor library for n = 64? Most guesses are far too low.</p></aside>
+</section>
+
+<section class="slide" id="vector-units" data-lo="LO1 LO2" data-label="Vector units" data-minutes="3">
+  <div class="kicker">Inside one core</div>
+  <h2>A vector unit applies one instruction to several numbers at once</h2>
   <div class="cols cols-2">
     <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
+      <li>A 256-bit register holds 8 float32 numbers; a fused multiply-add does 16 operations per instruction.</li>
+      <li>Compilers use vector instructions when the inner loop walks memory in order with no surprises.</li>
     </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <div class="card c-teal"><h4>What helps the compiler</h4><p class="small mb0">Contiguous access, loop bounds known before the loop, no branches inside it, no Python objects.</p></div>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>Peak compute = cores x clock x vector width x 2 (multiply and add) x units per core. That is why the measured roof of Day 1 was so far above what a scalar loop reaches.</p></aside>
 </section>
 
-<section class="slide" id="s3-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="loop-order" data-lo="LO1 LO2" data-label="Loop order" data-minutes="3">
+  <div class="kicker">Memory order</div>
+  <h2>The same loops in another order read memory in sequence and run many times faster</h2>
+  <pre class="code s" data-file="python · a parallel example: summing a matrix"><code class="language-python">for i in range(n):          # row by row: consecutive addresses
+    for j in range(n):
+        s += M[i, j]
+
+for j in range(n):          # column by column: a jump of a whole row each step
+    for i in range(n):
+        s += M[i, j]</code></pre>
+  <p class="small mt">Memory arrives in 64-byte lines: walking a row uses all 16 numbers of each line; walking a column uses one.</p>
+  <aside class="notes"><p>Arrays in NumPy and PyTorch are row-major by default. The lab's task 3 applies this to the multiply: participants work out which of the three loops should be innermost.</p></aside>
+</section>
+
+<section class="slide" id="jit" data-lo="LO2" data-label="JIT" data-minutes="3">
+  <div class="kicker">Just-in-time compilation</div>
+  <h2>A just-in-time compiler turns typed Python loops into machine code at the first call</h2>
+  <pre class="code s" data-file="python · a parallel example"><code class="language-python">from numba import njit
+
+@njit
+def dot(a, b):
+    s = 0.0
+    for i in range(a.shape[0]):
+        s += a[i] * b[i]
+    return s                     # first call compiles for these types; later calls run machine code</code></pre>
+  <aside class="notes"><p>Source: the Numba five-minute guide (LLVM-based just-in-time compilation; the first call includes compilation). Time after a warm-up call, as on Day 2. Numba is one tool for the compilation slot; the framework's own compiler did the same for whole graphs on Day 2.</p></aside>
+</section>
+
+<section class="slide" id="tiling" data-lo="LO1 LO2" data-label="Tiling" data-minutes="4">
+  <div class="kicker">Tiling</div>
+  <h2>Tiling cuts the loops into blocks that fit the cache, so each number loaded is reused many times</h2>
+  <div class="cols cols-2">
+    <ul class="bullets">
+      <li>Work on T x T blocks of A, B and C at a time.</li>
+      <li>Each number of a block is reused T times while it is in the cache.</li>
+      <li>Choose T so the three blocks fit: 3 x T² x 4 bytes below the cache size.</li>
+    </ul>
+    <div class="card c-navy"><h4>A parallel example</h4><p class="small mb0">A 48 KB first-level cache: 3 x T² x 4 ≤ 48 KB gives T ≤ 64. Measure around that value: the best tile also depends on the vector width and the other cache levels.</p></div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>At a small n the whole matrix fits the cache and tiling changes little; it matters when n is large. In the lab the tile loops must be written so the compiler can still vectorise the inner loop: the lab text says how.</p></aside>
+</section>
+
+<section class="slide" id="parallel-threads" data-lo="LO2" data-label="Threads" data-minutes="2">
+  <div class="kicker">More cores</div>
+  <h2>Giving each core its own rows of C uses every core without locks</h2>
+  <ul class="bullets">
+    <li>Split the outer loop over threads; each thread writes different rows.</li>
+    <li>The speed-up stops at the slowest shared resource: memory bandwidth, or the cores the rest of the machine uses.</li>
+  </ul>
+  <aside class="notes"><p>The stretch item of Lab 3.3 uses Numba's parallel loop. On a laptop shared with other work the scaling is far from linear; say so before they measure.</p></aside>
+</section>
+
+<section class="slide" id="fusion-epilogue" data-lo="LO1 LO2" data-label="Fusion" data-minutes="3">
+  <div class="kicker">Operator fusion</div>
+  <h2>Applying the bias and activation while each output is still in the cache saves whole passes over memory</h2>
+  <div class="cols cols-2">
+    <div class="card c-coral"><h4>Three kernels</h4><p class="small mb0">Multiply writes the output; the bias pass reads and writes it; the ReLU pass reads and writes it again.</p></div>
+    <div class="card c-teal"><h4>One fused kernel</h4><p class="small mb0">Each output row gets its bias and ReLU before it is written once.</p></div>
+  </div>
+  <p class="small mt">The saving is 4 x the output's bytes of traffic; it matters when the output is large and the multiply is short.</p>
+  <aside class="notes"><p>Same lesson as the fusion slide of Day 2, now written by hand. The lab measures the saving and compares it with the time those bytes would take at the measured bandwidth.</p></aside>
+</section>
+
+<section class="slide" id="predict-each-rung" data-lo="LO1 LO2" data-label="Predict" data-minutes="2">
+  <div class="kicker">Estimate first, again</div>
+  <h2>Before each rung of the ladder, say what it removes and what will bind next</h2>
+  <table class="t small">
+    <tr><th>Rung</th><th>Removes</th><th>Binds next</th></tr>
+    <tr><td>Vectorise</td><td>the interpreter per operation</td><td>calls and memory order</td></tr>
+    <tr><td>Compile, reorder</td><td>Python entirely; strided reads</td><td>cache misses at large n</td></tr>
+    <tr><td>Tile</td><td>repeated reads from memory</td><td>vector use, one core</td></tr>
+    <tr><td>Fuse</td><td>extra passes over the output</td><td>the multiply itself</td></tr>
+  </table>
+  <aside class="notes"><p>Ask participants to write a predicted factor for each rung before Lab 3.3 and compare after. The habit matters more than the accuracy of the guesses.</p></aside>
+</section>
+
+<section class="slide" id="vendor-library" data-lo="LO1 LO2" data-label="The library" data-minutes="3">
+  <div class="kicker">Why the library wins</div>
+  <h2>A tuned library does everything at once: several levels of tiles, packing, vector kernels, all cores</h2>
+  <ul class="bullets">
+    <li>Use the library for a plain multiply; you rarely beat it.</li>
+    <li>Write a kernel when you need something the library does not do: a fusion, a shape it handles badly, a target it does not support.</li>
+  </ul>
+  <div class="callout tip mt"><b>Report in GFLOP/s.</b> Placing each version against the measured roof shows how much is left.</div>
+  <aside class="notes"><p>The lab's chart puts every version on a log scale against the vendor library's best run, which is the practical compute roof of that laptop.</p></aside>
+</section>
+
+<section class="slide" id="check-tiling" data-lo="LO1" data-label="Checkpoint" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>Which tile size fits?</h2>
+  <div class="quiz" data-type="single" data-lo="LO1">
+    <p class="lead">Tiles of T x T float32 numbers from A, B and C must fit together in a 256 KB cache. What is the largest power of two for T?</p>
+    <div class="opts">
+      <div class="opt" data-why="One 256 x 256 float32 tile alone is 256 KB: three do not fit">256</div>
+      <div class="opt" data-why="64 fits, with room to spare, but it is not the largest power of two that does">64</div>
+      <div class="opt" data-ok>128</div>
+      <div class="opt" data-why="Counts numbers instead of bytes: each float32 is 4 bytes">512</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> 3 x T² x 4 bytes ≤ 262,144 gives T² ≤ 21,845, so T ≤ 147: the largest power of two is 128 (192 KB).</div>
+  </div>
+  <aside class="notes"><p>Answer C. Then: the best measured tile is often smaller or larger than this bound, because other cache levels and the vector width matter too. Measure around it.</p></aside>
 </section>
 
 <section class="slide lab" id="lab-3-3" data-auto="lab" data-lab="3.3">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>Graded lab. The graded evidence is the participant's own artifacts/lab3_3_matmul.json and the ladder chart, with one sentence per step on why it got faster or did not; the trainer asks each participant to explain one step of their ladder. A run log that records a fallback earns no mark for that step. The first Numba call compiles (seconds): the lab times it separately. Tiling pays only at the large size; if a participant's tiled kernel is slower than the untiled one, look at the inner loop's bounds and indexing first.</p></aside>
 </section>
 
-<!-- Session 4 -->
+<!-- ======================= SESSION 4 ======================= -->
+<section class="slide section" id="s4" data-auto="section" data-session="4" data-label="Session 4" data-minutes="1"></section>
 
-<section class="slide section" id="s4" data-auto="section" data-session="4"></section>
+<section class="slide" id="debrief-3-3" data-lo="LO1 LO2" data-label="Debrief" data-minutes="2">
+  <div class="kicker">Debrief of Lab 3.3</div>
+  <h2>Each rung of the ladder removed one obstacle, and the library still stood above them all</h2>
+  <ul class="bullets">
+    <li>Leaving Python and reading memory in order gave the largest jumps.</li>
+    <li>Tiling paid only when the matrices outgrew the cache.</li>
+    <li>Fusion saved traffic you could compute in advance.</li>
+  </ul>
+  <aside class="notes"><p>Ask two participants for their ratio of compiled ikj to vendor library: they will differ by machine. That difference is the bridge to this session: numbers depend on the machine and on its state.</p></aside>
+</section>
 
-<section class="slide" id="s4-idea">
-  <div class="kicker">REPLACE: the question this slide answers</div>
-  <h2>REPLACE: one idea, stated as a sentence</h2>
+<section class="slide" id="benchmarks-lie" data-lo="LO5" data-label="Pitfalls" data-minutes="3">
+  <div class="kicker">Benchmark hygiene</div>
+  <h2>Most wrong performance claims come from a handful of avoidable mistakes</h2>
   <div class="cols cols-2">
     <ul class="bullets">
-      <li>REPLACE: at most six bullets, each a complete thought</li>
-      <li>REPLACE: bold the key phrase; numbers come from the lab run, not from memory</li>
+      <li>Timing the first call.</li>
+      <li>Different inputs in each run.</li>
+      <li>Too few repetitions.</li>
     </ul>
-    <div class="card c-teal"><h4>In the case study</h4><p class="small mb0">REPLACE: tie the idea to the case study and its data</p></div>
+    <ul class="bullets">
+      <li>Reporting only the mean.</li>
+      <li>One run, on a busy machine.</li>
+      <li>No record of the conditions.</li>
+    </ul>
   </div>
-  <div class="callout warn mt"><b>What goes wrong.</b> REPLACE: the failure participants will hit, and how to recognise it</div>
-  <aside class="notes">REPLACE: what to say, the demo to run, the question to ask the room, the common failure and its fix</aside>
+  <aside class="notes"><p>Each item has a slide after this one. The lab gives participants a benchmark with all six mistakes and asks them to fix it in order.</p></aside>
 </section>
 
-<section class="slide" id="s4-steps">
-  <div class="kicker">Step by step</div>
-  <h2>REPLACE: a process, shown one step per key press</h2>
-  <div class="flow">
-    <div class="step c-teal"><b>1 · REPLACE: name</b>REPLACE: what happens first</div>
-    <div class="arrow frag" data-frag="b">→</div><div class="step c-cyan frag" data-frag="b"><b>2 · REPLACE: name</b>REPLACE: the next piece</div>
-    <div class="arrow frag" data-frag="c">→</div><div class="step c-coral frag" data-frag="c"><b>3 · REPLACE: name</b>REPLACE: the result</div>
+<section class="slide" id="warm-up" data-lo="LO5" data-label="Warm-up" data-minutes="3">
+  <div class="kicker">Warm-up</div>
+  <h2>The first calls pay for things the steady state does not: discard them</h2>
+  <div class="cols cols-2">
+    <ul class="bullets">
+      <li>Compilation and kernel selection.</li>
+      <li>Allocations and cold caches.</li>
+      <li>A new connection, a server's first request.</li>
+    </ul>
+    <div class="card c-navy"><h4>But report it</h4><p class="small mb0">The cold start is a real cost for a job that starts often. Measure it separately and say which one a number is.</p></div>
   </div>
-  <div class="callout tip mt frag"><b>Takeaway.</b> REPLACE: the one sentence to remember</div>
-  <aside class="notes">Press once per step and say what each step adds before the next one appears. REPLACE: the example to walk through</aside>
+  <aside class="notes"><p>Day 2's "first call and steady state" again, now for a served model. In the lab the naive benchmark opens a new connection for every request: on a laptop that alone can dominate.</p></aside>
+</section>
+
+<section class="slide" id="fixed-inputs" data-lo="LO5" data-label="Fixed inputs" data-minutes="3">
+  <div class="kicker">Fixed inputs</div>
+  <h2>Use the same realistic inputs, in the same order, for every run you compare</h2>
+  <ul class="bullets">
+    <li>Random noise is not a realistic input: some models take different paths on it.</li>
+    <li>A changing batch size changes the work per request.</li>
+    <li>A fixed set from the test data, with a seed, makes runs comparable and repeatable.</li>
+  </ul>
+  <aside class="notes"><p>For generative models the input length and the output length both matter; a benchmark must fix or report both (Day 4).</p></aside>
+</section>
+
+<section class="slide" id="percentiles" data-lo="LO5" data-label="Percentiles" data-minutes="3">
+  <div class="kicker">Percentiles</div>
+  <h2>Latency has a long tail: report the median and a high percentile, not the mean</h2>
+  <div class="bars">
+    <div class="row"><span>p50</span><div class="bar c-teal" style="--w:20%"></div><span class="val">8 ms</span></div>
+    <div class="row"><span>mean</span><div class="bar c-cyan" style="--w:25%"></div><span class="val">10 ms</span></div>
+    <div class="row"><span>p90</span><div class="bar c-navy" style="--w:35%"></div><span class="val">14 ms</span></div>
+    <div class="row"><span>p99</span><div class="bar c-coral" style="--w:100%"></div><span class="val">40 ms</span></div>
+  </div>
+  <p class="small mt">A parallel example. The mean sits above the median and says nothing about the one request in a hundred that takes five times as long.</p>
+  <aside class="notes"><p>Dean and Barroso's "The Tail at Scale" makes the case that tail latency, not the average, governs large services (Day 4, session 1). For a single user, p50 is the usual experience; for a busy service, p99 is met constantly.</p></aside>
+</section>
+
+<section class="slide" id="how-many-samples" data-lo="LO5" data-label="Sample size" data-minutes="3">
+  <div class="kicker">Repetitions</div>
+  <h2>A high percentile needs many samples: p99 of a hundred requests is one request</h2>
+  <ul class="bullets">
+    <li>With 100 samples, p99 is set by the slowest one or two.</li>
+    <li>Thousands of samples give a p99 that holds still.</li>
+    <li>Industry rules fix both a minimum count and a minimum duration.</li>
+  </ul>
+  <aside class="notes"><p>Source: the MLPerf Inference rules (mlcommons inference_policies): a minimum run of 600 seconds, a minimum query count, p90 for the single-stream scenario and p99 for the server scenario with Poisson arrivals. The labs use far fewer samples for time; their reports must say so.</p></aside>
+</section>
+
+<section class="slide" id="closed-open" data-lo="LO5" data-label="Load shape" data-minutes="3">
+  <div class="kicker">How load is sent</div>
+  <h2>A closed loop waits for each answer; an open loop sends on its own clock, as real users do</h2>
+  <div class="cols cols-2">
+    <div class="card c-teal"><h4>Closed loop</h4><p class="small mb0">N clients, each sending its next request when the last returns. Measures service time; hides queueing, because a slow server slows the clients down.</p></div>
+    <div class="card c-coral"><h4>Open loop</h4><p class="small mb0">Requests arrive at a set rate whatever the server does. Shows queueing and the knee; Day 4 uses it.</p></div>
+  </div>
+  <aside class="notes"><p>The lab today uses a closed loop with one client, which is the right tool for service time. Mention coordinated omission by name only: a closed-loop tester that stalls with the server misses the requests that would have queued.</p></aside>
+</section>
+
+<section class="slide" id="run-to-run" data-lo="LO5" data-label="Five runs" data-minutes="3">
+  <div class="kicker">Variance between runs</div>
+  <h2>Repeat the whole benchmark five times; a claimed change must be larger than the spread</h2>
+  <div class="cols cols-2">
+    <div class="stat center"><div class="big">CV = σ / μ</div><div class="lbl">coefficient of variation of a statistic across runs</div></div>
+    <ul class="bullets">
+      <li>Each run on a fresh process: one run is one sample of the machine's state.</li>
+      <li>Report the median of the runs and their range.</li>
+    </ul>
+  </div>
+  <aside class="notes"><p>The entry's evidence for LO5 asks for variance over five runs. On a laptop shared with other work, a coefficient of variation of ten or twenty percent is common; on a quiet, dedicated machine a few percent.</p></aside>
+</section>
+
+<section class="slide" id="conditions" data-lo="LO5" data-label="Conditions" data-minutes="2">
+  <div class="kicker">The conditions</div>
+  <h2>A benchmark report states the conditions, so that someone else can repeat it</h2>
+  <div class="cols cols-2">
+    <ul class="bullets">
+      <li>Machine, system, versions, threads.</li>
+      <li>Server settings: batch, wait, model variant.</li>
+    </ul>
+    <ul class="bullets">
+      <li>Client: loop type, clients or rate, inputs, warm-up, counts.</li>
+      <li>What else was running; power mode.</li>
+    </ul>
+  </div>
+  <aside class="notes"><p>The lab's report function writes these into the run log. The capstone's benchmark report needs the same block, for each of the two targets.</p></aside>
+</section>
+
+<section class="slide" id="industry-scenarios" data-lo="LO5" data-label="Scenarios" data-minutes="2">
+  <div class="kicker">How the industry does it</div>
+  <h2>Public inference benchmarks fix the scenario, the percentile and the minimum run</h2>
+  <table class="t small">
+    <tr><th>Scenario</th><th>Load</th><th>Reported</th></tr>
+    <tr><td>Single stream</td><td>one query at a time</td><td>90th-percentile latency</td></tr>
+    <tr><td>Server</td><td>Poisson arrivals at a target rate</td><td>queries per second under a 99th-percentile bound</td></tr>
+  </table>
+  <aside class="notes"><p>Source: the MLPerf Inference rules. The point is not to run MLPerf but to borrow its discipline: a named scenario, a named percentile, a minimum duration.</p></aside>
+</section>
+
+<section class="slide" id="check-benchmark" data-lo="LO5" data-label="Checkpoint" data-minutes="3">
+  <div class="kicker">Checkpoint</div>
+  <h2>What can you claim?</h2>
+  <div class="quiz" data-type="single" data-lo="LO5">
+    <p class="lead">Version X had a p50 of 10.2 ms in one run; version Y had 9.8 ms in one run. Five earlier runs of X ranged from 9.5 to 11.0 ms. What can you claim?</p>
+    <div class="opts">
+      <div class="opt" data-ok>Nothing yet: the difference is smaller than X's spread between runs; run both several times</div>
+      <div class="opt" data-why="One run each cannot separate a 0.4 ms difference from a 1.5 ms run-to-run spread">Y is about 4% faster</div>
+      <div class="opt" data-why="Knowing a spread does not make a version faster; it tells you how much a difference must exceed">X is better, because its spread is known</div>
+      <div class="opt" data-why="Nothing was measured at p99, and a median says nothing about the tail">Y is also faster at p99</div>
+    </div>
+    <div class="callout tip why"><b>Why.</b> X alone moves by 1.5 ms between runs; a 0.4 ms difference from single runs is within that noise.</div>
+  </div>
+  <aside class="notes"><p>Answer A. Ask what result would let them claim Y is faster (several runs of each, with ranges that do not overlap, or a test on the run statistics).</p></aside>
 </section>
 
 <section class="slide lab" id="lab-3-4" data-auto="lab" data-lab="3.4">
-  <aside class="notes">REPLACE: what to watch for while participants work, the typical problems, and the fallback for anyone who did not finish an earlier lab</aside>
+  <aside class="notes"><p>AI-tutor. Every run starts a fresh server process on 127.0.0.1; it stops at the end of its cell. The naive benchmark's mean is usually many times the fair p50, mostly from opening a connection per request. Expect five runs to differ by ten percent or more on a busy laptop. Debrief: which of the six mistakes cost the most on your machine?</p></aside>
 </section>
 
-<section class="slide" id="wrap-up">
-  <div class="kicker">Day 3 · wrap-up</div>
-  <h2>Three things to keep</h2>
+<section class="slide" id="wrap-up" data-label="Wrap-up" data-minutes="2">
+  <div class="kicker">Day 3 · what to keep</div>
+  <h2>Three things to keep from today</h2>
   <div class="cols cols-3">
-    <div class="card c-teal"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-coral"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
-    <div class="card c-purple"><h4>Remember</h4><p class="small mb0">REPLACE: one idea participants keep</p></div>
+    <div class="card c-teal"><h4>Smaller is not faster</h4><p class="small mb0">Bits and zeros shrink storage; only less work, on kernels that use it, cuts time.</p></div>
+    <div class="card c-cyan"><h4>Feed the vector units</h4><p class="small mb0">Leave Python, read memory in order, tile for the cache, fuse the passes.</p></div>
+    <div class="card c-coral"><h4>Defend the number</h4><p class="small mb0">Warm-up, fixed inputs, percentiles, five runs, the conditions written down.</p></div>
   </div>
+  <aside class="notes"><p>Ask each table for one claim from today's labs they would put in a report, with its spread. Tomorrow the model is served under load, and the benchmark method is applied to a queue.</p></aside>
 </section>
 
-<section class="slide dark" id="next" data-label="Next">
-  <div class="kicker">Next</div>
-  <h2>Day 4: REPLACE: the theme of this unit, in a few words</h2>
-  <p class="lead">REPLACE: what participants prepare before then; unfinished labs can be finished at home</p>
-  <aside class="notes">REPLACE: accounts, installs or reading participants need before the next unit</aside>
+<section class="slide dark" id="next" data-label="Next" data-minutes="2">
+  <div class="kicker">Before Day 4</div>
+  <h2>Tomorrow: queues, batches, caches, energy and a ship, restrict or hold decision</h2>
+  <ul class="bullets">
+    <li>Self-study module M3 (60 minutes): a quantiser and percentiles, with an auto-grader.</li>
+    <li>Keep the run logs and charts of Labs 3.2 and 3.3: they are graded.</li>
+    <li>Part B of the supervised estimation check is before Day 4: AI-off, memory and benchmarks.</li>
+  </ul>
+  <aside class="notes"><p>Part B is the second 60-minute half of the entry's supervised check; its paper is held by the trainer, not in the repository.</p></aside>
 </section>

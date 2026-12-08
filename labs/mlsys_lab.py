@@ -265,10 +265,10 @@ def shift_boxes(x: torch.Tensor, seed: int) -> torch.Tensor:
 class BoxNet(nn.Module):
     """The box reader: three convolutions and a two-layer head. width scales every layer."""
 
-    def __init__(self, width: float = 1.0, size: int | None = None):
+    def __init__(self, width: float = 1.0, size: int | None = None, channels: tuple | None = None):
         super().__init__()
         size = size or SIZE
-        c1, c2, c3 = (max(1, int(round(k * width))) for k in (16, 32, 64))
+        c1, c2, c3 = channels or tuple(max(1, int(round(k * width))) for k in (16, 32, 64))
         self.width = width
         self.conv1 = nn.Conv2d(1, c1, 3, padding=1)
         self.conv2 = nn.Conv2d(c1, c2, 3, padding=1)
@@ -284,12 +284,41 @@ class BoxNet(nn.Module):
         return self.fc2(F.relu(self.fc1(torch.flatten(self.features(x), 1))))
 
 
+LAYERS = ("conv1", "conv2", "conv3", "fc1", "fc2")
+
+
+def forward_with(model, x, at_input):
+    """BoxNet's forward pass with at_input(layer_name, tensor) applied to the input of every layer:
+    the plumbing for recording activations (calibration) and for simulated quantisation."""
+    m = model
+    h = F.relu(m.conv1(at_input("conv1", x)))
+    h = F.max_pool2d(F.relu(m.conv2(at_input("conv2", h))), 2)
+    h = F.max_pool2d(F.relu(m.conv3(at_input("conv3", h))), 2)
+    h = F.relu(m.fc1(at_input("fc1", torch.flatten(h, 1))))
+    return m.fc2(at_input("fc2", h))
+
+
+def layer_inputs(model, X, bs=256) -> dict:
+    """The input of every layer for the boxes X, concatenated: what calibration looks at."""
+    seen = {k: [] for k in LAYERS}
+
+    def rec(name, t):
+        seen[name].append(t.detach())
+        return t
+
+    with torch.no_grad():
+        for i in range(0, len(X), bs):
+            forward_with(model, X[i:i + bs], rec)
+    return {k: torch.cat(v) for k, v in seen.items()}
+
+
 def n_params(model) -> int:
     return sum(p.numel() for p in model.parameters())
 
 
 def train(model, X, y, epochs=3, bs=64, lr=3e-3, seed=SEED, loss_fn=None, log_every=0):
-    """A plain training loop with a fixed seed; returns the loss of each epoch."""
+    """A plain training loop with a fixed seed; returns the loss of each epoch.
+    loss_fn(out, y, idx), if given, replaces cross-entropy; idx are the positions of the batch in X."""
     torch.manual_seed(seed)
     model.to(DEVICE).train()
     opt = torch.optim.Adam(model.parameters(), lr=lr)
@@ -302,7 +331,7 @@ def train(model, X, y, epochs=3, bs=64, lr=3e-3, seed=SEED, loss_fn=None, log_ev
             j = perm[i:i + bs]
             xb, yb = X[j].to(DEVICE), y[j].to(DEVICE)
             out = model(xb)
-            loss = loss_fn(out, yb, xb) if loss_fn else F.cross_entropy(out, yb)
+            loss = loss_fn(out, yb, j) if loss_fn else F.cross_entropy(out, yb)
             opt.zero_grad(set_to_none=True)
             loss.backward()
             opt.step()
@@ -347,6 +376,36 @@ def evaluate(model, X, y, bs=256) -> dict:
 def state_bytes(model) -> int:
     """Bytes of the tensors in a model's state dict, as stored."""
     return sum(t.numel() * t.element_size() for t in model.state_dict().values() if torch.is_tensor(t))
+
+
+class QuantisedBoxNet(nn.Module):
+    """The course's simulated 8-bit box reader: weights stored as 8-bit integers per output channel and
+    turned back into float32 at load time; activations rounded to 8 bits over calibrated ranges.
+    Simulated means the arithmetic still runs in float32: smaller to store, not faster here."""
+
+    def __init__(self, model, calib_X, method="percentile", pct=99.9, bits=8):
+        super().__init__()
+        import copy
+
+        self.m = copy.deepcopy(model).eval()
+        self.bits = bits
+        with torch.no_grad():
+            for name in LAYERS:
+                layer = getattr(self.m, name)
+                layer.weight.copy_(fallback.quant_weight(layer.weight, bits, per_channel=True))
+        acts = layer_inputs(model, calib_X)
+        self.ranges = {k: fallback.calib_range(v, method, pct) for k, v in acts.items()}
+
+    def forward(self, x):
+        return forward_with(self.m, x, lambda k, t: fallback.quant_act(t, *self.ranges[k], bits=self.bits))
+
+    def stored_bytes(self):
+        """8-bit weights, float32 biases and one float32 scale per output channel."""
+        n = 0
+        for name in LAYERS:
+            layer = getattr(self.m, name)
+            n += layer.weight.numel() * self.bits // 8 + layer.bias.numel() * 4 + layer.weight.shape[0] * 4
+        return n
 
 
 # ---------------------------------------------------------------- measurement
@@ -704,6 +763,44 @@ class fallback:
         index = c2 * h + c3 * q  # where each maximum came from, 8-byte integers
         acts = batch * (kept * bytes_per + index * 8)
         return {"weights": P * 4, "gradients": P * 4, "optimiser": opt_slots * P * 4, "activations": acts}
+
+    @staticmethod
+    def fake_quant(x, bits):
+        """Symmetric, one scale for the whole tensor: round to integers in [-(2^(b-1)-1), 2^(b-1)-1]."""
+        qmax = 2 ** (bits - 1) - 1
+        scale = x.abs().max().clamp_min(1e-12) / qmax
+        return (x / scale).round().clamp(-qmax, qmax) * scale
+
+    @staticmethod
+    def quant_weight(w, bits, per_channel):
+        """Symmetric weight quantisation, one scale per output channel or one for the tensor."""
+        qmax = 2 ** (bits - 1) - 1
+        if per_channel:
+            amax = w.abs().reshape(w.shape[0], -1).max(1).values.clamp_min(1e-12)
+            scale = (amax / qmax).reshape(-1, *([1] * (w.dim() - 1)))
+        else:
+            scale = w.abs().max().clamp_min(1e-12) / qmax
+        return (w / scale).round().clamp(-qmax, qmax) * scale
+
+    @staticmethod
+    def calib_range(x, method, pct=99.9):
+        """The range kept for an activation: its minimum and maximum, or percentiles of its values."""
+        x = x.flatten().float()
+        if method == "minmax":
+            return float(x.min()), float(x.max())
+        if x.numel() > 2_000_000:
+            x = x[torch.randperm(x.numel(), generator=torch.Generator().manual_seed(SEED))[:2_000_000]]
+        return float(torch.quantile(x, (100 - pct) / 100)), float(torch.quantile(x, pct / 100))
+
+    @staticmethod
+    def quant_act(x, lo, hi, bits=8):
+        """Asymmetric activation quantisation over [lo, hi] with a zero point."""
+        lo, hi = min(lo, 0.0), max(hi, 0.0)
+        levels = 2**bits - 1
+        scale = max(hi - lo, 1e-12) / levels
+        zero = round(-lo / scale)
+        q = (x / scale + zero).round().clamp(0, levels)
+        return (q - zero) * scale
 
     @staticmethod
     def kv_generate(model, prompt, n_new):
